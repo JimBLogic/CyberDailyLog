@@ -125,7 +125,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Setup Node.js # actions/setup-node@v6.0.0
-        uses: actions/setup-node@2028fbc5c25fe9cf00d9f06a71cc4710d4507903
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version: '22.13.0'
           cache: npm
@@ -197,7 +197,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Setup Node for isolated cron policy tests
-        uses: actions/setup-node@2028fbc5c25fe9cf00d9f06a71cc4710d4507903
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version: '24.19.0'
       - name: Verify DST, complete-close recovery and least-privilege dispatch
