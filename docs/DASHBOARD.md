@@ -1,115 +1,60 @@
 # Full-stack dashboard
 
-CyberDailyLog has two deliberately independent surfaces:
+**[Open the live CyberDailyLog dashboard](https://cyberdailylog.jimblogic.chatgpt.site/)** · [Native operating contract](../dashboard/docs/SITES_NATIVE.md) · [Latest release verification](sites-release-2026-12-28.md)
 
-1. the Python collection, correlation, scoring and publication pipeline;
-2. a full-stack Next.js dashboard in [`dashboard/`](../dashboard/) that consumes the pipeline's public artifacts.
+CyberDailyLog has two independent, reproducible paths. The current public dashboard runs in Sites and collects official sources directly. The original Python generator and its GitHub archives remain available as a separate, dispatch-only implementation. Their source coverage, scoring and timing contracts are different.
 
-The production dashboard is available at:
-
-<https://cyberdailylog.jimblogic.chatgpt.site>
-
-## Why this architecture
-
-GitHub remains the transparent source of truth. The daily workflow publishes bounded, validated JSON and Markdown; the web backend reads those same artifacts and turns them into operational views. There is no second private database silently changing the result.
-
-This gives the project three useful properties:
-
-- **Reproducible:** the pipeline can run without the website.
-- **Portable:** the dashboard can run locally or move to another compatible Node.js host.
-- **Auditable:** every plotted value can be traced to a committed report.
-
-## Interview narrative
-
-The dashboard is designed to answer “How do you stay current?” with evidence instead of a list of bookmarks:
-
-- **Problem:** security information is fragmented and noisy.
-- **Build:** scheduled collectors, deterministic scoring, health checks, tests and GitHub Actions turn it into a repeatable routine.
-- **Result:** a traceable morning brief, ranked analyst queue, API-ready JSON and historical evidence.
-
-The overview therefore includes an interview-ready proof-of-work panel with the workflow schedule and validated outputs. The signal desk also surfaces several analyst briefings and community leads from the same run, instead of hiding them behind a single contextual card. Community interest is deliberately presented as a lead, not verified intelligence.
-
-## Data flow
+## Native architecture
 
 ```mermaid
 flowchart LR
-    A[Trusted collectors] --> B[Python pipeline]
-    B --> C[Validated reports]
-    C --> D[Dashboard backend]
-    D --> E[Analyst interface]
-    C --> F[README and integrations]
+  task["Daily Sites task · 05:00 Madrid"] --> collect["Controlled native collector"]
+  feeds["NVD + CISA KEV<br/>EPSS / SANS / HN"] --> collect
+  collect --> stored["R2 latest state +<br/>immutable daily archives"]
+  stored --> read["Read-only Worker routes"]
+  read --> ui["Bilingual dashboard<br/>triage / history / reliability"]
+  read --> export["JSON / CSV exports"]
+  py["Original Python pipeline<br/>manual dispatch / offline fixtures"] --> gh["GitHub historical reports"]
+  gh -. "legacy compatibility only" .-> ui
 ```
 
-The dashboard backend reads:
+The scheduler's recovery checkpoint is 06:00 Madrid. Only a verified archive with the NVD/CISA core complete proves a daily close. An observed HTTP request alone does not prove that the automatic trigger ran. The dashboard reads persisted data without initiating a provider collection.
 
-- `reports/latest.json` for the complete bounded evidence set and severity/priority distributions;
-- `reports/portfolio-feed.json` for the compact stable contract and contextual items;
-- `reports/source-health.json` for per-collector latency and acceptance;
-- `reports/dashboard-feed.json` for up to 30 daily history points.
+- **Source coverage:** NVD publication window of 48 hours and CISA KEV catalog; capped sample of 160 candidates. EPSS probability is an enrichment, not exploitation evidence. SANS and Hacker News are context.
+- **Reliability:** date-specific archives, a 28-day calendar, strict 05:00–06:00 deadline and distinct missing evidence. The manual timing-check button reads stored archives only.
+- **Comparison:** two verified daily samples show entries, exits, retained items and changes; this is not a full CVE state ledger.
+- **Limits:** GHSA, the original Python scoring/CTI model and GitHub SLO are not part of the current native core.
 
-If GitHub is temporarily unavailable, the interface shows an explicitly labelled repository snapshot. It never changes snapshot data into a "live" claim.
+## Read-only public routes
 
-## Run the dashboard locally
+| Route | Purpose |
+| --- | --- |
+| [`/api/health`](https://cyberdailylog.jimblogic.chatgpt.site/api/health) | Today's verified daily close and source health |
+| [`/api/dashboard`](https://cyberdailylog.jimblogic.chatgpt.site/api/dashboard) | Latest saved report and history projection |
+| `/api/daily?date=YYYY-MM-DD` | Individually verified archive; 404 if unavailable or invalid |
+| [`/api/reliability`](https://cyberdailylog.jimblogic.chatgpt.site/api/reliability) | Explicit bounded read of the 28-day timing evidence |
+| `/api/export?format=json` / `csv` | Saved public data export |
 
-From the repository root:
+The existing `/api/intelligence` contract is used by the scheduled collection integration; it is not the recommended consumer endpoint. Ordinary visits and exports do not call upstream providers.
+
+## Reproduce the dashboard
 
 ```bash
 cd dashboard
 npm ci
-npm run dev
+npm test
+npm run typecheck
+npm run lint
 ```
 
-Open <http://localhost:3000>.
+See [dashboard README](../dashboard/README.md) for Node requirements and local setup; [deployment portability](../dashboard/docs/SELF_HOSTING.md) explains why native persistence needs a compatible R2 binding. Local Miniflare tests use isolated fixtures, not a live third-party collection. The published Site and its GitHub source mirror are reconciled by file hashes; no GitHub Pages deployment is implied.
 
-The backend uses public raw GitHub endpoints and requires no secret. To test the optimized build:
+## Original Python pipeline
 
-```bash
-npm run build
-npm start
-```
+The existing [operations guide](operations.md), [integration contracts](INTEGRATION.md) and [CTI ledger](cti-reliability.md) describe the separate pipeline and archived GitHub feeds. They remain useful for reproducibility and historical research, not a claim that the live native Site has full stateful Python CTI.
 
-## Run only the intelligence pipeline
+Privacy remains explicit: [public privacy page](https://cyberdailylog.jimblogic.chatgpt.site/privacidad). No application-level tracking, visitor inventory or private-data collection was introduced by the reliability work.
 
-The original standalone workflow is unchanged:
+## Migration regression addressed
 
-```bash
-python -m venv .venv
-. .venv/bin/activate
-python -m pip install .
-python -m cyberdailylog run --offline-fixtures --output-dir tmp/reports
-python -m cyberdailylog validate --output-dir tmp/reports
-python -m cyberdailylog.portfolio_feed \
-  --report tmp/reports/latest.json \
-  --output tmp/reports/portfolio-feed.json
-```
-
-Generate the rolling dashboard feed from an existing archive:
-
-```bash
-python -m cyberdailylog.dashboard_feed
-```
-
-## Backend routes
-
-| Route | Purpose |
-| --- | --- |
-| `GET /api/intelligence` | Fetch and normalize the current repository artifacts. |
-| `GET /api/export?format=json` | Download the normalized dashboard payload. |
-| `GET /api/export?format=csv` | Download the current ranked vulnerability set. |
-| `GET /api/source-media?url=…` | Retrieve an Open Graph image only from an allowlisted analyst publisher. |
-
-The media route validates the article host, image host, protocol, MIME type and maximum size before returning bytes. It is not a general-purpose URL proxy.
-
-## Trust and privacy
-
-- CVE, KEV, EPSS and official advisories remain evidence-bearing security data.
-- Expert RSS context remains attributed and visually separated.
-- Hacker News remains a community-interest signal.
-- Interface controls, statuses, filters and vulnerability explanations are available in English and Spanish.
-- Publisher titles and excerpts stay in their original language to avoid silently changing security meaning; the interface labels this boundary explicitly.
-- Watchlist and language preferences stay in the browser's local storage.
-- No credentials, private logs, exploit code or malware samples are sent to the dashboard.
-
-## Deployment portability
-
-The checked-in application is standard Next.js and does not depend on a Sites project identifier. It can be moved to a compatible Node.js provider or adapted to Cloudflare/AWS without changing the public feed contract.
+On 2026-11-06 the independent collector migration routed both Methodology and Engineering to the same component. v63 restores a dedicated bilingual native scoring guide and changes the native chart to prioritize the above-threshold count; the 160-candidate cap remains visible as sample context, not a global count. Historical CTI scoring, GHSA, and native publication history remain distinct.

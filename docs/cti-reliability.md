@@ -1,5 +1,7 @@
 # CTI state and publication reliability
 
+> Historical Python pipeline design and measurements. The live Sites-native dashboard uses a distinct archive and timing contract, not this stateful CTI ledger or GitHub SLO. See [current architecture](DASHBOARD.md) and [native operation](../dashboard/docs/SITES_NATIVE.md). The former cron/recovery schedule is not active.
+
 ## Durable intelligence
 
 `reports/cti-state.json.gz` stores losslessly compressed schema-2 per-CVE observations and transition history. The reader accepts the previous `reports/cti-state.json` until the first successful collection migrates it. Multi-CVE advisories are split before correlation. CISA, vendor evidence, NVD, GHSA and retained archive observations have deterministic precedence. Repeating unchanged input does not emit another daily discovery. Older source revisions cannot overwrite a newer revision; confirmed positive exploitation evidence survives unknown values and optional-source outages.

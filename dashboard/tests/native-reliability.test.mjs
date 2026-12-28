@@ -80,3 +80,20 @@ test("manual timing response must agree with the dates, counts and computed stre
  }
  assert.equal(mod.validatedReliability(valid,"2026-12-27"),null);
 });
+
+test("native Methodology renders real scoring and is distinct from Engineering in both languages", () => {
+ const method=load("../app/components/native-methodology.tsx",require);
+ const source=readFileSync(new URL("../app/components/dashboard.tsx",import.meta.url),"utf8");
+ const methodology=source.slice(source.indexOf("function MethodologyView("),source.indexOf("function EngineeringView("));
+ const engineering=source.slice(source.indexOf("function EngineeringView("),source.indexOf("function ArchiveArt("));
+ assert.match(methodology, /return <NativeMethodology /);
+ assert.doesNotMatch(methodology, /return <SitesEngineering /);
+ assert.match(engineering, /return <SitesEngineering /);
+ for(const language of ["es","en"]){
+  const html=renderToStaticMarkup(createElement(method.NativeMethodology,{language,data:{...base,repositoryUrl:"https://github.com/JimBLogic/CyberDailyLog",scoreBands:[{label:"0–2",count:4}]}}));
+  assert.match(html,/data-native-view="methodology"/);
+  assert.match(html,/0\.5 \+ 5 \+ 2 \+ 1 = 8\.5/);
+  assert.match(html,/EPSS/);
+  assert.doesNotMatch(html,/data-native-view="engineering"|Sites runtime/);
+ }
+});

@@ -1,16 +1,12 @@
 # Operations
 
-## Automatic publication
+## Current live operation (2026-12-28)
 
-The primary run is scheduled for 12:00 Europe/Madrid. Recovery events run at 12:17 and 13:30. The first avoids the busiest start of the hour and leaves time inside the 60-minute objective. A freshness preflight skips collection only when a coherent, non-degraded report and its two public feeds have already been published for the current Madrid date with healthy live core sources and a durable CTI ledger. This also prevents a delayed primary event from creating a second daily report after recovery succeeds. The schedule is a target, not a guaranteed publication time: [GitHub documents queue delays and dropped scheduled events](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule). The public panel checks the published feed every 15 minutes; its refresh button does not dispatch Actions.
+The live Site runs independently at **05:00 Europe/Madrid**, with a deadline/recovery checkpoint at **06:00**. Read the [native contract](../dashboard/docs/SITES_NATIVE.md), [public health](https://cyberdailylog.jimblogic.chatgpt.site/api/health) and [release evidence](sites-release-2026-12-28.md). The dashboard, export and daily archive routes are read-only. Source collection is not initiated by GitHub pushes or ordinary visits.
 
-Scheduled runs and pushes to pipeline/configuration/workflow paths on main request publication and stop before writing when the required-source quorum is degraded. Manual runs publish by default; explicitly set `dry_run=true` when you only want a preview artifact. The same freshness guard applies to all publication events. A dry run does not advance the CTI ledger or enter the publication SLO.
+## Original Python / GitHub pipeline — manual archive operation
 
-`reports/publication-timing.json` records the target, original workflow creation/start, fetch window, generation, commit, successful push and root-cause stage. Its rolling daily SLO includes failed and missing days after monitoring began; retries cannot add extra successful days. The initial measured failure and limits are documented in [CTI reliability](cti-reliability.md). Review the 30-day observation before claiming that the 95% objective is met.
-
-Scheduled recovery attempts also retain timing when preflight skips collection. The latest publication remains in `publication-timing.json`, alongside `last_attempt`; the history retains each attempt without counting skipped jobs as successful days. See the [21 September incident](scheduler-incident-2026-09-21.md) and [external wake-up activation record](../ops/scheduler/README.md). The connected scheduler writes a single request file to start the workflow through push events, independently of GitHub cron. The optional systemd adapter and timer examples remain uninstalled templates.
-
-The connected scheduler has separate daily tasks for 12:00 publication and 13:00 recovery in Europe/Madrid. An early start of up to ten minutes waits for noon instead of abandoning the day's request. The task definitions are versioned in `ops/scheduler/automations.json`; their existence is not a guarantee of punctual delivery. The dashboard separates the successful publication timeline from the most recent recovery attempt, including skipped runs.
+The repository's `.github/workflows/daily-intelligence.yml` is dispatch-only. Manual runs publish by default; use `dry_run=true` for preview artifacts. The old noon and recovery cron/push schedules are historical, as are the scheduler templates and GitHub SLO. Do not mix those timing measurements with the current Sites-native archive. The freshness guard and source quorum still protect manual publication. A dry run does not advance the CTI ledger or publication SLO.
 
 ## First live dry run
 
@@ -35,7 +31,7 @@ Download the workflow artifact named `reports-<RUN_ID>` from the completed Actio
 
 The publication artifact contains only the current report, feeds, health, ledger and current dated archive; it expires after seven days. Timing artifacts expire after 30 days. The repository retains the durable ledger and timing history. Job timeouts bound runner use; already-published daily recovery checks skip the collection jobs.
 
-The first successful collection after the storage fix reads the previous `cti-state.json`, saves a complete gzip replacement and removes the legacy working copy. Publication stages both the new file and the deletion. A dry run compresses only its artifact copy and cannot advance the baseline. Keep the prior Git commit for recovery. Do not rerun the old failed publication job expecting it to use new code: it retains the old run's workflow/artifact. Merging this pipeline change into `main` automatically requests a new normal collection through the existing push trigger; merging is an activation step, not save-only work. Inspect that new run and its artifact before claiming recovery. Additional manual previews must use a new `main` dispatch with `dry_run=true`; if publication still needs recovery, start a new `dry_run=false` dispatch.
+The first successful collection after the storage fix reads the previous `cti-state.json`, saves a complete gzip replacement and removes the legacy working copy. Publication stages both the new file and the deletion. A dry run compresses only its artifact copy and cannot advance the baseline. Keep the prior Git commit for recovery. Do not rerun the old failed publication job expecting it to use new code: it retains the old run's workflow/artifact. The old push-trigger recovery is retired. Merging code into `main` does not request a new collection. A deliberate manual dispatch is needed to validate a new GitHub archive publication. Additional manual previews must use a new `main` dispatch with `dry_run=true`; if publication still needs recovery, start a new `dry_run=false` dispatch.
 
 Every publication artifact and staged Git blob must fit the 50 MiB budget. The ledger itself stops before 48 MiB compressed or 512 MiB decoded. A budget error preserves the previous state and requires a complete storage migration; never delete CVEs, transitions or source evidence to make the check pass. See the [18 October incident and storage contract](cti-reliability.md#oversized-state-incident-18-october-2026). Restoring code to an older release also requires recovering that commit's JSON baseline, or explicitly decoding the current gzip state before collection; older releases cannot read gzip.
 
@@ -96,4 +92,4 @@ python -m pip_audit -r requirements.txt -r requirements-dev.txt
 git diff --check
 ```
 
-The scheduled daily workflow installs only the runtime package with `python -m pip install .`; CI installs both the runtime package and pinned development tools.
+The manually dispatched archive workflow installs only the runtime package with `python -m pip install .`; CI installs both the runtime package and pinned development tools.

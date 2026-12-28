@@ -1,6 +1,14 @@
 # CyberDailyLog integration guide
 
-CyberDailyLog publishes read-only static files from the `main` branch. Consumers do not need an API key.
+## Current live Sites-native API
+
+For current native data use [dashboard JSON](https://cyberdailylog.jimblogic.chatgpt.site/api/dashboard), [health](https://cyberdailylog.jimblogic.chatgpt.site/api/health), [archive reliability](https://cyberdailylog.jimblogic.chatgpt.site/api/reliability) and `/api/daily?date=YYYY-MM-DD`. These read from Sites's stored archives and do not initiate source collection; no API key is required for public reads. The compact timing endpoint is an explicit archive verification request, not the daily updater. The native schema and coverage differ from the original Python JSON. See [current architecture](DASHBOARD.md).
+
+## Historical GitHub integration feeds
+
+The examples and contracts below describe the independently reproducible Python report archive, which is not the current Sites edition. Check the generation date before use.
+
+The original Python pipeline publishes read-only static files to the `main` branch. Consumers do not need an API key.
 
 ## Endpoints
 
@@ -176,7 +184,7 @@ jobs:
 
 ## Caching and failure handling
 
-- Refresh after the repository's scheduled publication window.
+- Refresh after an explicitly confirmed repository archive publication; the GitHub workflow is now dispatch-only.
 - Treat data older than 36 hours as stale.
 - Keep the last known valid feed when a refresh fails.
 - Do not execute text or links received from the feed.
