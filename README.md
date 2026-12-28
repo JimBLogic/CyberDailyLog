@@ -6,11 +6,12 @@ CyberDailyLog has two independently reproducible paths: the live Sites-native da
 
 ### Current Sites-native edition
 
-[Start triage](https://cyberdailylog.jimblogic.chatgpt.site/) · [Architecture](docs/DASHBOARD.md) · [Migration, parity and test evidence](docs/sites-release-2026-12-28-v65.md)
+[Start triage](https://cyberdailylog.jimblogic.chatgpt.site/) · [Architecture](docs/DASHBOARD.md) · [Migration, parity and test evidence](docs/sites-release-2026-12-28-v65.md) · [v66 longitudinal evidence](docs/sites-release-2026-12-28-v66.md)
 
-Use the KEV queue to check known exploitation, then review critical CVSS outside KEV against your inventory. Inspect evidence changes between two dated samples. An absent score is unknown and a sample exit proves no remediation.
+Use the KEV queue to check known exploitation, then review critical CVSS outside KEV against your inventory. Inspect evidence changes between dated samples and request the longitudinal history in a CVE detail. Historical Python first-observation dates, native archived samples, and future full received-record observations are explicitly distinct. An absent score is unknown and a sample exit proves no remediation.
 
 - [Public health and today's verified closure](https://cyberdailylog.jimblogic.chatgpt.site/api/health)
+- [Read-only longitudinal CVE lookup](https://cyberdailylog.jimblogic.chatgpt.site/api/longitudinal) · [evidence contract](dashboard/docs/NATIVE_LONGITUDINAL.md)
 - [Read-only dashboard data](https://cyberdailylog.jimblogic.chatgpt.site/api/dashboard)
 - [28-day archive timing verification](https://cyberdailylog.jimblogic.chatgpt.site/api/reliability)
 - [Source mirror and native operating contract](dashboard/README.md)

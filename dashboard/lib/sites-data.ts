@@ -1,4 +1,6 @@
 import { collectOfficialSources, type OfficialBackupResult } from "./official-backup";
+import {saveObservationBatch,updateLongitudinalCheckpoint} from "./native-longitudinal-store";
+import type {Batch} from "./native-longitudinal";
 import {collectSitesContext} from "./sites-context";
 import {madridDailyWindow,expiresAtDailyBoundary,coreSourcesComplete,dailyRecord,validArchiveDate,type NativeAttempt,type NativeDaily} from "./sites-daily";
 import type { DashboardData, HistoryPoint, SourceHealth, NativeSampleComparison, NativeSampleSignals } from "./types";
@@ -177,7 +179,9 @@ export async function refreshSitesData({bucket, collect = collectNativeSources, 
     // Only form a proposed daily publication after we have revalidated the write lease.
     data.nativeDaily=dailyRecord(priorDaily,attempt,coreComplete,now());
     if(window.due && startedAt<window.scheduledFor) data.nextRefreshAt=new Date(Math.max(now(),nvdRetryAt(data.sourceHealth))).toISOString();
+    let verifiedNewArchive=false;
     if(data.nativeDaily.coreComplete && !archived?.nativeDaily?.coreComplete) {
+      if(result?.observations) data.nativeRuntime!.longitudinalProjection="received-v1";
       // Include today's point in the new immutable snapshot only while staging a real publication.
       const point = archivePoint(data, window.date);
       if (point) data.history = mergeHistory(indexed.points, point, window.date);
@@ -186,6 +190,7 @@ export async function refreshSitesData({bucket, collect = collectNativeSources, 
         const confirmed=await bucket.get(archiveKey);
         const publication=confirmed?await confirmed.json<DashboardData>():null;
         if(!saved||JSON.stringify(publication)!==JSON.stringify(data))throw Error('Archive verification failed');
+        verifiedNewArchive=true;
         legacyHistoryCache.delete(bucket);
       }catch {
         data.nativeRuntime!.storage='unavailable';
@@ -208,6 +213,15 @@ export async function refreshSitesData({bucket, collect = collectNativeSources, 
       data.nativeRuntime!.storage = "unavailable";
       data.pipelineStatus = "degraded";
       data.nativeRuntime!.lastError = "La consulta terminó, pero no se pudo conservar en Sites.";
+    }
+    // Optional longitudinal evidence cannot block or change a verified core close.
+    // Only the canonical new publication has authority to bind its full batch.
+    if(verifiedNewArchive&&result?.observations&&data.nativeDaily?.publicationId){
+      const batch:Batch={schema:1,date:window.date,publicationId:data.nativeDaily.publicationId,generatedAt:data.generatedAt,
+        scope:"received",rows:result.observations,sample:data.vulnerabilities.map(v=>v.id)};
+      if(await saveObservationBatch(bucket,data,batch)){
+        await updateLongitudinalCheckpoint(bucket,window.date,readDailyArchive);
+      }
     }
     return data;
   } finally {

@@ -130,6 +130,8 @@ export type DashboardData = {
   nativeRuntime?: {
     policyVersion?: "sites-daily-v2" | "sites-daily-v3";
     collectorVersion?: "sites-collector-3" | "sites-collector-4" | "sites-collector-5";
+    /** Eligibility marker for a separately verified sidecar; not evidence of its existence. */
+    longitudinalProjection?: "received-v1";
     storage: "persistent" | "unavailable";
     lastAttemptAt: string;
     lastAttemptOutcome: "collected" | "partial" | "failed" | "busy" | "not-attempted";
