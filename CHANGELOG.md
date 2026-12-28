@@ -1,5 +1,18 @@
 # Changelog
 
+## Sites v63 / v62 — 2026-12-28
+
+- Restore distinct native Methodology and Engineering views; explain measured scoring and correct the native history chart scale and date labels.
+- Refresh eight transitive lockfile entries; production npm audit zero known advisories, full dev-inclusive scan 15 affected package entries (four high, zero critical).
+- 163 dashboard tests and 328 historical Python tests passed; the two implementations remain separate.
+
+## Sites v61 — 2026-12-28
+
+- Synced Sites v59–v61 and verified exact dashboard source parity.
+- Added verified close and punctuality calendar, explicit read-only timing check, native sample comparison and actual EPSS coverage.
+- Improved read projection after stale state pointers; kept archived reports immutable and source collection unchanged.
+- Corrected current Sites operation and historical Python documentation. [Release evidence](docs/sites-release-2026-12-28.md).
+
 ## [Unreleased]
 
 ### Changed

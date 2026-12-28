@@ -1,4 +1,4 @@
-# Sites-native v61 release verification — 2026-12-28
+# Sites-native v63 release verification — 2026-12-28
 
 The live [CyberDailyLog dashboard](https://cyberdailylog.jimblogic.chatgpt.site/) is the independent Sites-native implementation. This PR mirrors its published source into `dashboard/`, preserving the historical Python pipeline and dispatch-only archive workflow.
 
@@ -20,6 +20,11 @@ The live [CyberDailyLog dashboard](https://cyberdailylog.jimblogic.chatgpt.site/
 
 ## Reproducibility
 
-122 tracked Sites source files are mirrored by exact Git blob hash. Three existing GitHub-only compatibility files (`.env.example`, `next-env.d.ts`, `next.config.mjs`) are preserved per the repository's existing mirror policy. No changes were made to the Python pipeline, workflows, source archives or report outputs. Verify using `cd dashboard && npm run verify:mirror -- /path/to/other/dashboard`.
+123 tracked Sites source files are mirrored by exact Git blob hash. Three existing GitHub-only compatibility files (`.env.example`, `next-env.d.ts`, `next.config.mjs`) are preserved per the repository's existing mirror policy. No changes were made to the Python pipeline, workflows, source archives or report outputs. Verify using `cd dashboard && npm run verify:mirror -- /path/to/other/dashboard`.
 
-Rollback of Site code is via the prior saved version v60 or v59, not resetting R2. The former GitHub tree remains at `259c141915b4adf6cc5a9c24248b7dcb5ed092b5`. For methodology and operating limits, see [native review](../dashboard/docs/NATIVE_RELIABILITY_REVIEW_20261228.md) and [operating contract](../dashboard/docs/SITES_NATIVE.md).
+Rollback of Site code is via the prior saved version v62 or v61, not resetting R2. The former GitHub tree remains at `259c141915b4adf6cc5a9c24248b7dcb5ed092b5`. For methodology and operating limits, see [native review](../dashboard/docs/NATIVE_RELIABILITY_REVIEW_20261228.md) and [operating contract](../dashboard/docs/SITES_NATIVE.md).
+
+## Follow-up releases
+
+- v62 source `d353467bcd662b0333a32f2486c2ca4d98dc02a9`: eight transitive lockfile updates. An independently cloned v61 mirror reproduced 122 source hashes and 162 tests; the historical Python path passed 328 tests, 94.38% coverage, Ruff, mypy and offline fixture validation. Python package audit: 44 packages, zero known advisories. Patched npm production scan: zero known advisories; full dev-inclusive scan: 11 moderate, four high, zero critical affected package entries. No claim of exploitability or application security certification.
+- v63 source `5180e8ec5a1156d7313419146fecb392991b166f`: source history traces duplicate tabs to November 6 migration commit `5eec95853226cbd7cac21cac9a21b5f5ba1a6102`. Native Methodology now explains its exact source scoring; Project shows operational evidence. The graph shows the priority count on a zero-based scale, with gaps and readable dates; sample sizes remain in table. Build, types and **163/163 tests** pass; lint zero errors and one pre-existing warning. No ingestion or schedule changes. The older Python CTI model and GHSA have not been ported, and incompatible historical scores must not be mixed.

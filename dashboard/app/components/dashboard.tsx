@@ -5,6 +5,7 @@ import { availableSeverityOptions, resolveSeverityFilter } from "@/lib/severity-
 import { deadlineLabel } from "@/lib/deadlines";
 import { sitesFreshness, sitesCollectedAt, verifiedNativeClose } from "@/lib/sites-freshness";
 import { coreSourcesComplete } from "@/lib/sites-daily";
+import { NativeMethodology } from "./native-methodology";
 import { NativeEvidencePanel } from "./native-evidence-panel";
 import { OperationalStatus, CtiHistory } from "./operational-status";
 import { ServiceNoticeDialog } from "./service-notice-dialog";
@@ -1400,7 +1401,7 @@ function HistoryChart({
   const height = 260;
   const padX = 40;
   const padY = 30;
-  const maximum = Math.max(...history.map((point) => point.assessed), 1);
+  const maximum = native ? Math.max(10, Math.ceil(Math.max(...history.map(point => point.aboveThreshold), 1) / 10) * 10) : Math.max(...history.map((point) => point.assessed), 1);
   const dayNumber = (date: string) => Date.parse(`${date}T12:00:00Z`) / 86_400_000;
   const firstDay=dayNumber(history[0].date), lastDay=dayNumber(history[history.length-1].date);
   const gap = (index:number) => native && index>0 && dayNumber(history[index].date)-dayNumber(history[index-1].date)>1;
@@ -1422,10 +1423,10 @@ function HistoryChart({
       <div className="panel-heading">
         <div>
           <span className="section-label">{t.historical}</span>
-          <p>{native ? (language === "es" ? "Cierres verificados de los últimos 30 días naturales; los días sin archivo no se inventan ni se unen en la gráfica." : "Verified closes from the last 30 calendar days; days without archives are neither fabricated nor joined in the chart.") : t.historicalText}</p>
+          <p>{native ? (language === "es" ? "Cierres verificados de los últimos 30 días naturales: CVE sobre el umbral en cada muestra diaria (máximo 160 evaluados). Los huecos significan archivos no verificados, no cero CVE. El tamaño de cada muestra figura en la tabla." : "Verified closes from the last 30 calendar days: CVEs above threshold in each daily sample (at most 160 assessed). Gaps mean unverified archives, not zero CVEs. Sample sizes are in the table.") : t.historicalText}</p>
         </div>
         <div className="chart-legend">
-          <span><i className="legend-blue" />{t.assessed}</span>
+          {!native ? <span><i className="legend-blue" />{t.assessed}</span> : null}
           <span><i className="legend-red" />{t.above}</span>
         </div>
       </div>
@@ -1435,7 +1436,7 @@ function HistoryChart({
         role="img"
         aria-label={`${t.historical}: ${history.length} ${t.points}`}
       >
-        {[0, 0.25, 0.5, 0.75, 1].map((ratio) => (
+        {(native ? [0, 0.2, 0.4, 0.6, 0.8, 1] : [0, 0.25, 0.5, 0.75, 1]).map((ratio) => (
           <g key={ratio}>
             <line
               x1={padX}
@@ -1449,18 +1450,18 @@ function HistoryChart({
             </text>
           </g>
         ))}
-        <path d={assessedPath} className="chart-line assessed-line" />
+        {!native ? <path d={assessedPath} className="chart-line assessed-line" /> : null}
         <path d={abovePath} className="chart-line above-line" />
         {history.map((point, index) => (
           <g key={point.date}>
-            <circle
+            {!native ? <circle
               cx={x(index)}
               cy={y(point.assessed)}
               r="4"
               className="chart-dot assessed-dot"
             >
               <title>{`${point.date}: ${point.assessed} ${t.assessed}`}</title>
-            </circle>
+            </circle> : null}
             <circle
               cx={x(index)}
               cy={y(point.aboveThreshold)}
@@ -1469,14 +1470,14 @@ function HistoryChart({
             >
               <title>{`${point.date}: ${point.aboveThreshold} ${t.above}`}</title>
             </circle>
-            <text
+            {(index === 0 || index === history.length - 1 || (native ? (dayNumber(point.date)-firstDay)%5===0 && lastDay-dayNumber(point.date)>=4 : index%5===0 && history.length-1-index>=4)) ? <text
               x={x(index)}
               y={height - 6}
               textAnchor="middle"
               className="chart-label chart-date"
             >
-              {point.date.slice(5).replace("-", "/")}
-            </text>
+              {language === "es" ? point.date.slice(8)+"/"+point.date.slice(5,7) : point.date.slice(5).replace("-", "/")}
+            </text> : null}
           </g>
         ))}
       </svg>
@@ -2073,14 +2074,12 @@ function SourcesView({
 function MethodologyView({
   data,
   language,
-  now,
 }: {
   data: DashboardData;
   language: Language;
-  now: number|null;
 }) {
   const t = COPY[language];
-  if (data.dataMode === "sites-native") return <SitesEngineering data={data} language={language} now={now} />;
+  if (data.dataMode === "sites-native") return <NativeMethodology data={data} language={language} />;
   const phases = [
     [t.collection, t.collectionText, "01"],
     [t.normalization, t.normalizationText, "02"],
@@ -2898,7 +2897,7 @@ export function Dashboard({ initialData, renderedAt }: { initialData: DashboardD
         />
       ) : null}
       {view === "sources" ? <SourcesView data={data} language={language} now={clock} /> : null}
-      {view === "methodology" ? <MethodologyView data={data} language={language} now={clock} /> : null}
+      {view === "methodology" ? <MethodologyView data={data} language={language} /> : null}
       {view === "engineering" ? <EngineeringView data={data} language={language} now={clock} /> : null}
       </main>
 
@@ -2973,7 +2972,7 @@ function SitesStatus({data, language, now, compact=false}: {data: DashboardData;
 
 function SitesEngineering({data, language, now}: {data: DashboardData; language: Language; now:number|null}) {
   const es = language === "es";
-  return <section className="view-section engineering-view"><div className="view-heading"><div>
+  return <section className="view-section engineering-view" data-native-view="engineering"><div className="view-heading"><div>
     <span className="eyebrow">Sites runtime</span><h1>{es ? "Ejecución independiente de GitHub" : "Execution independent of GitHub"}</h1>
     <p>{es ? "El Worker de Sites consulta las fuentes oficiales y conserva la última recopilación en almacenamiento persistente de Sites. No necesita Actions, token GitHub ni un despliegue por informe." : "The Sites Worker queries official sources and retains the latest collection in persistent Sites storage. It requires no Actions, GitHub token or per-report deployment."}</p>
     </div></div><SitesStatus data={data} language={language} now={now} />

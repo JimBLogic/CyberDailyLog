@@ -56,3 +56,49 @@ first scheduled production index upgrade remain separate verification steps.
 
 - v60 production: eight read routes HTTP 200, expected missing 25 December archive HTTP 404. Today’s 160 CVE rows and publication ID unchanged. All 160 priority scores independently reproduced. Desktop browser: Spanish/English and light/dark controls worked; single 28-cell calendar, no desktop horizontal page overflow.
 - v61 source: 162/162 tests, types and build passed; lint zero errors and the same pre-existing image warning.
+
+## Independent clone and dependency follow-up
+
+A fresh checkout of GitHub main after PR #87 matched all 122 Sites source
+files using the repository's own SHA-256 mirror verifier. A separate locked
+install reproduced 162 dashboard tests, Worker build, types and lint.
+The original Python pipeline also passed 328 tests with 94.38% coverage,
+Ruff checks and formatting, mypy, and an isolated offline fixture report and
+validation. Its dependency audit reported no known vulnerabilities in 44
+resolved packages. No live Python collection was run.
+
+The initial npm production audit reported one moderate advisory in transitive
+`semver` ([GHSA-rfgr-cjwv-66j6](https://github.com/advisories/GHSA-rfgr-cjwv-66j6)).
+The full scan included development tooling: 20 affected package entries,
+including five high and one critical. No application exposure was demonstrated.
+A targeted lockfile-only maintenance update refreshes eight existing transitive
+entries: four semver entries within their major versions, plus cross-spawn,
+fast-uri, terser and zod. Direct dependencies and provider workflows are unchanged.
+The production-only audit now reports zero known advisories; the full scan
+reports 15 affected package entries (11 moderate, four high, zero critical).
+Remaining development tooling advisories require a separately tested framework
+and Cloudflare tooling upgrade, not a forced dependency update.
+The patched source passes all 162 dashboard tests, type checking and lint
+(zero errors, one pre-existing image optimization warning). Registry scans
+are not penetration tests or guarantees of application security.
+
+## November migration regression review (v63)
+
+Site history identifies commit `5eec95853226cbd7cac21cac9a21b5f5ba1a6102`
+(2026-11-06) as the introduction of the independent Sites-native collector.
+Both Methodology and Engineering were explicitly routed to the same
+`SitesEngineering` component in that commit. The former Python CTI model,
+GitHub archive history and GHSA coverage were intentionally disabled rather
+than ported; SANS ISC and Hacker News have since returned to the native scope.
+The 160-CVE cap predates that migration (August official fallback); it became
+the default sample upon migration. The flat chart of assessed CVEs is a cap,
+not evidence of an unchanged worldwide volume. Missing archive days are not
+zero and must not be manufactured.
+
+v63 restores a dedicated bilingual native methodology, documents the actual
+scoring weights and limits, and changes the native chart to plot the
+above-threshold count on a zero-based scale with spaced date labels. The
+assessed sample counts remain in the data table. Legacy methodology and
+chart remain separate. Restoring historical Python CTI and GHSA parity
+requires a separately validated migration; do not silently combine different
+scoring regimes or claim the legacy archive matches native publication timing.
