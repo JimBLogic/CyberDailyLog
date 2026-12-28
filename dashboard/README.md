@@ -50,7 +50,7 @@ SLO histórico siguen fuera del alcance de esta etapa.
 
 ## Ejecutar en local
 
-Requiere Node.js `>=22.13.0` y npm. Desde el repositorio principal:
+Requiere Node.js `>=22.19.0` y npm. Desde el repositorio principal:
 
 ```bash
 cd dashboard
