@@ -1,52 +1,57 @@
 # Ejecución y alojamiento independiente
 
-Última revisión: 2026-08-07
+Revisión: 2026-12-28 · contrato Sites-native v3.
 
-El directorio `dashboard/` del repositorio contiene exactamente la aplicación
-publicada en Sites. No depende de una base de datos de Sites, de autenticación de
-ChatGPT ni de secretos para funcionar.
+`dashboard/` es el espejo del código de Sites. El runtime nativo utiliza un
+Worker compatible con R2 para conservar informes, cierres y su bloqueo
+compartido. No necesita GitHub Actions, una base de datos D1, autenticación de
+ChatGPT ni una clave de NVD para las lecturas públicas. La persistencia sí exige
+una implementación del binding `BUCKET`.
 
-## Desarrollo local
+## Desarrollo y ensayo local
 
 ```bash
 git clone https://github.com/JimBLogic/CyberDailyLog.git
 cd CyberDailyLog/dashboard
 npm ci
-npm run dev
-```
-
-Requisito: Node.js `>=22.13.0`. La UI obtiene datos públicos del propio
-repositorio y conserva una copia verificada para trabajar sin red.
-
-## Ensayo de producción
-
-```bash
 npm test
-npm start
+npm run typecheck
+npm run lint
 ```
 
-El primer comando ejecuta el build, valida el manifiesto desplegable y comprueba
-el HTML, el selector de idioma, las fechas y el contrato de `/api/intelligence`.
-El segundo arranca el artefacto de Vinext. Sitúa delante el proxy HTTPS habitual
-de tu proveedor si se expone a Internet.
+Requiere Node.js >=22.13.0; Node 24 en la validación del espejo. `npm test`
+construye el Worker y prueba la API, R2 simulado, fechas, privacidad e
+invariantes de lectura. El chequeo de tipos necesita el artefacto del build.
 
-## Alojamiento en otra plataforma
+`npm run dev` permite abrir la interfaz en Vite con un binding local de R2.
+Un almacén vacío muestra datos no disponibles en vez de iniciar una recogida
+por la visita. `npm start` sirve el artefacto local; la prueba con fixtures
+de Miniflare no equivale a un despliegue permanente.
 
-Usa un servicio Linux con Node.js 22 o superior y configura:
+La compatibilidad histórica del lector Python/GitHub se activa explícitamente
+con `CDL_LEGACY_COMPAT=1` para sus pruebas. No es el camino automático de la
+producción actual ni debe usarse para atribuir un SLO actual a GitHub.
 
-1. directorio de trabajo: `dashboard`;
-2. instalación: `npm ci`;
-3. build: `npm run build`;
-4. inicio: `npm start`;
-5. comprobación de salud: petición HTTP a `/api/intelligence` y respuesta `200`.
+## Alojamiento futuro
 
-No guardes tokens en el repositorio. Si en el futuro se habilita una fuente con
-credenciales, debe ser opcional, configurarse mediante secretos del proveedor y
-degradarse sin bloquear NVD, CISA, FIRST ni la copia local.
+En un Worker propio de Cloudflare habría que configurar el binding R2
+`BUCKET`, la persistencia, la tarea programada y la comprobación de salud
+de forma independiente. La salida ESM se construye en `dist/server/index.js`
+y los assets en `dist/client`; la configuración de Sites es específica de su
+proyecto. Un servidor Node o AWS no proporciona automáticamente el binding R2
+de Workers. Esa migración requeriría su propio adaptador, validación de
+persistencia, aislamiento, límites de fuentes y comprobaciones de coste.
+No se ha verificado ni publicado ese despliegue alternativo.
+
+La salud se comprueba por `GET /api/health` y la edición por
+`GET /api/daily?date=YYYY-MM-DD`. La interfaz y exportaciones son lecturas;
+`/api/intelligence` conserva el contrato de recopilación de la integración
+programada. Ver [SITES_NATIVE.md](SITES_NATIVE.md) para el objetivo de las
+05:00–06:00 Madrid y los límites operativos.
 
 ## Paridad Sites ↔ GitHub
 
-La fuente de verdad del panel es `dashboard/` en GitHub. Cada actualización de
-Sites se copia completa a ese directorio y se valida de nuevo antes del merge.
-Los informes consumidos siguen viviendo en `reports/`; por eso una clonación del
-repositorio conserva tanto el generador como la interfaz.
+La versión publicada de Sites y su commit fuente son la referencia del
+espejo reproducible en `dashboard/`. Compara ambos checkouts con
+`npm run verify:mirror -- /ruta/a/la/otra/copia`. Los informes nativos
+se quedan en R2; el histórico Python de `reports/` es un archivo distinto.

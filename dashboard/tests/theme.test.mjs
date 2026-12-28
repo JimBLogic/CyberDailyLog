@@ -109,3 +109,20 @@ for (const mode of ["light", "dark"]) {
     assert.ok(ratio(foreground, gradientPeak) >= 4.5, "Heading fails on the brightest gradient stop");
   });
 }
+
+for(const mode of ["light","dark"])test(`${mode} native calendar text is readable on actual tinted status surfaces`,()=>{
+ const base=css.match(/:root \{([^}]+)\}/)[1],overrides=mode==="dark"?css.match(/:root\[data-theme="dark"\] \{([^}]+)\}/)[1]:"";
+ const tokens=Object.fromEntries([...(base+overrides).matchAll(/--([\w-]+):\s*([^;]+);/g)].map(m=>[m[1],m[2].trim()]));
+ for(const [status,token] of [["on-time","green"],["late","warning-ink"]]){
+  const selector='\\.native-calendar li\\[data-close-status="'+status+'"\\] > a \\{([^}]+)\\}';
+  const rule=css.match(new RegExp(selector))[1];
+  const overlay=rule.match(/rgb\(var\(--([\w-]+)\) \/ ([\d.]+)\)/);
+  const a=Number(overlay[2]),rgb=tokens[overlay[1]].split(/\s+/).map(Number);
+  for(const background of ["paper","paper-light"]){
+   const underlying=tokens[background].match(/[a-f0-9]{2}/gi).map(x=>parseInt(x,16));
+   const tinted="#"+underlying.map((x,i)=>Math.round(x*(1-a)+rgb[i]*a).toString(16).padStart(2,"0")).join("");
+   assert.ok(ratio(tokens[token],tinted)>=4.5,`${status} contrast on actual ${background}`);
+  }
+ }
+ assert.match(css,/@media \(max-width: 560px\)\s*\{\s*\.native-calendar\s*\{\s*grid-template-columns:repeat\(4,/);
+});

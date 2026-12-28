@@ -106,10 +106,13 @@ export default function PrivacyPage() {
             </p>
             <p>
               El servidor de CyberDailyLog consulta datos públicos esenciales de
-              GitHub Raw, jsDelivr, NVD, CISA y FIRST. Esas peticiones salen desde el
+              NVD, CISA, FIRST, SANS ISC y Hacker News mediante Algolia. La etapa actual no obtiene informes de GitHub ni
+              jsDelivr. Esas peticiones salen desde el
               servidor de Sites y no incluyen las preferencias locales ni un
               identificador creado por CyberDailyLog. Los enlaces a otras fuentes
-              solo se abren cuando decides pulsarlos.
+              solo se abren cuando decides pulsarlos. Sites conserva el último informe
+              público, los metadatos de recopilación y hasta 30 resúmenes diarios
+              observados en R2, además de un archivo por cierre diario confirmado y sus intentos de recuperación. No se guardan ahí preferencias ni inventarios de visitantes.
             </p>
           </section>
 
@@ -216,10 +219,14 @@ export default function PrivacyPage() {
               create, read or modify those cookies.
             </p>
             <p>
-              The CyberDailyLog server fetches essential public data from GitHub
-              Raw, jsDelivr, NVD, CISA and FIRST. Those requests originate from the
+              The CyberDailyLog server fetches essential public data from NVD, CISA,
+              FIRST, SANS ISC and Hacker News through Algolia. The current phase does not retrieve reports from GitHub or
+              jsDelivr. Those requests originate from the
               Sites server and contain neither local preferences nor a CyberDailyLog
               visitor identifier. Other source links open only when you choose them.
+              Sites retains the latest public report, collection metadata and up to
+              30 observed daily summaries in R2, plus a verified daily-close archive and recovery attempts. Visitor preferences and inventories
+              are not stored there.
             </p>
           </section>
 

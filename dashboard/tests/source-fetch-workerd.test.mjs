@@ -16,7 +16,7 @@ for (const redirect of [false, true]) {
       items:[{canonical_id:"CVE-2026-12345",title:"Runtime fixture",category:"vulnerability",severity:"HIGH",priority_score:8,published_at:now}],
     };
     const mf = new Miniflare({host:"127.0.0.1",port:0,cf:false,telemetry:{enabled:false},workers:[{
-      config:{name:"source-fetch-contract",compatibilityDate:"2026-10-16",compatibilityFlags:["nodejs_compat"],manifest:{mainModule:"index.js",modulesRoot:root,modules}},
+      config:{name:"source-fetch-contract",env:{CDL_LEGACY_COMPAT:{type:"text",value:"1"}},compatibilityDate:"2026-10-16",compatibilityFlags:["nodejs_compat"],manifest:{mainModule:"index.js",modulesRoot:root,modules}},
       dev:{outboundService:{type:"fetcher",handler:async request => {
         const url = new URL(request.url);
         calls.push(url.href);

@@ -21,7 +21,9 @@ export function officialSourceHealth(value: unknown, source: Source) {
   const validPage = source === "cisa" || (payload.startIndex === 0 &&
     typeof payload.resultsPerPage === "number" && Number.isSafeInteger(payload.resultsPerPage) &&
     payload.resultsPerPage >= rows.length);
-  const complete = validTotal && validPage && total === rows.length && rejected === 0;
+  // An empty NVD query window can be complete; the full historical KEV catalog cannot.
+  const complete = validTotal && validPage && total === rows.length && rejected === 0 &&
+    (source === "nvd" || rows.length > 0);
   return {
     status: complete ? "healthy" as const : "degraded" as const,
     received: rows.length,

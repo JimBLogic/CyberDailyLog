@@ -1,10 +1,10 @@
 import { Dashboard } from "./components/dashboard";
-import { getDashboardData } from "@/lib/data";
+import { getDashboardRenderInput } from "@/lib/dashboard-render-input";
 
 export const dynamic = "force-dynamic";
 
 export default async function Home() {
-  const data = await getDashboardData();
+  const { data, renderedAt } = await getDashboardRenderInput();
   const structuredData = {
     "@context": "https://schema.org",
     "@type": "WebApplication",
@@ -32,7 +32,7 @@ export default async function Home() {
           __html: JSON.stringify(structuredData).replace(/</g, "\\u003c"),
         }}
       />
-      <Dashboard initialData={data} />
+      <Dashboard initialData={data} renderedAt={renderedAt} />
     </>
   );
 }

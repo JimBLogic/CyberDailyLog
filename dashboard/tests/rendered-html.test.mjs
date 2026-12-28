@@ -1,3 +1,6 @@
+process.env.CDL_LEGACY_COMPAT = "1";
+// Deterministic shell contract: never depend on moving production data.
+globalThis.fetch = async () => new Response(null, {status:503});
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";

@@ -1,10 +1,22 @@
 # CyberDailyLog
 
-[![Daily Blue Team Intelligence](https://github.com/JimBLogic/CyberDailyLog/actions/workflows/daily-intelligence.yml/badge.svg)](https://github.com/JimBLogic/CyberDailyLog/actions/workflows/daily-intelligence.yml)
+**Live dashboard:** [CyberDailyLog Intelligence Dashboard](https://cyberdailylog.jimblogic.chatgpt.site/) — bilingual defensive vulnerability triage, source health, sample comparisons, and daily archive reliability.
 
-CyberDailyLog is an automated, transparent and curated 24-hour Blue Team intelligence pipeline. It collects trusted cybersecurity sources, enriches and correlates vulnerability data, adds clearly separated expert and community context, ranks actionable developments and publishes reproducible daily reports.
+CyberDailyLog has two independently reproducible paths: the live Sites-native dashboard and the original Python intelligence pipeline. The live Site collects official CISA KEV and paginated NVD daily, enriches a bounded sample with FIRST EPSS, and separates SANS ISC and community context from evidence. It does not depend on GitHub Actions or a visitor opening the page.
 
-**Live dashboard:** [CyberDailyLog Intelligence Dashboard](https://cyberdailylog.jimblogic.chatgpt.site) — dynamic risk distribution, historical signal, collector health, ranked triage, EN/ES interface and portable JSON/CSV exports.
+### Current Sites-native edition
+
+- [Public health and today's verified closure](https://cyberdailylog.jimblogic.chatgpt.site/api/health)
+- [Read-only dashboard data](https://cyberdailylog.jimblogic.chatgpt.site/api/dashboard)
+- [28-day archive timing verification](https://cyberdailylog.jimblogic.chatgpt.site/api/reliability)
+- [Source mirror and native operating contract](dashboard/README.md)
+- [Latest source review and verification](dashboard/docs/NATIVE_RELIABILITY_REVIEW_20261228.md)
+
+The daily target is **05:00 Europe/Madrid**, with a deadline/recovery checkpoint at 06:00. A persisted, verified CISA/NVD archive proves a daily close; it does not by itself prove which scheduler triggered the HTTP request. The native sample is capped at 160 CVEs. GHSA and the original Python CTI/SLO are outside that live scope; missing EPSS is not zero risk.
+
+### Historical Python report
+
+The generated block below is the last repository-published Python report, **not the current Sites edition**. Use the live dashboard for current dates and health. The [repository workflow](https://github.com/JimBLogic/CyberDailyLog/actions/workflows/daily-intelligence.yml) is dispatch-only; its archived results remain reproducible.
 
 <!-- CYBERDAILYLOG:DAILY:START -->
 ## Latest automated brief
@@ -41,7 +53,7 @@ SANS Internet Storm Center Handler&#x27;s Diary
 [Open the concise report](reports/latest.md) · [Use the compact JSON feed](reports/portfolio-feed.json) · [Inspect source health](reports/source-health.json) · [Integration guide](docs/INTEGRATION.md)
 <!-- CYBERDAILYLOG:DAILY:END -->
 
-## Use the data
+## Use the archived Python data
 
 - **Human brief:** [`reports/latest.md`](reports/latest.md)
 - **Compact integration feed:** [`reports/portfolio-feed.json`](reports/portfolio-feed.json)
@@ -60,9 +72,9 @@ SANS Internet Storm Center Handler&#x27;s Diary
 
 The compact feed is designed for portfolios, static websites, dashboards and other repositories. It exposes ranked vulnerabilities plus one optional expert-context item and one optional community-pulse item, while the complete JSON remains the source of truth.
 
-The dashboard is a separate full-stack presentation layer in this same repository. Its backend reads the generated public artifacts, derives complete-distribution charts from `latest.json`, and uses `dashboard-feed.json` for the rolling history. The Python pipeline remains independently runnable; the website is a consumer, not a replacement.
+The Python pipeline remains independently runnable and its generated artifacts retain the original schema. The live Site now collects directly and reads its own immutable R2 daily archives. The legacy dashboard transport remains available for compatibility tests; the two evidence histories and scoring models are not interchangeable.
 
-## What it collects
+## What the original Python pipeline collects
 
 - Tier 1 structured sources: CISA KEV, NVD CVE API 2.0, FIRST EPSS and GitHub-reviewed public security advisories.
 - Curated expert and analyst RSS context from Krebs on Security and the SANS Internet Storm Center Handler's Diary.
@@ -79,7 +91,7 @@ Threat intelligence, expert commentary and community interest are deliberately s
 
 ## What it excludes
 
-The active pipeline excludes arbitrary search results, proof-of-concept exploitation feeds, malware downloads, LLM-generated claims, commercial-only sources, article-body scraping and unreviewed social-media ingestion.
+Both paths are intended for defensive intelligence. The original Python pipeline excludes arbitrary search results, proof-of-concept exploitation feeds, malware downloads, LLM-generated claims, commercial-only sources, article-body scraping and unreviewed social-media ingestion.
 
 ## Run locally
 
@@ -118,10 +130,10 @@ Canonical records retain field-level provenance where collectors provide importa
 
 ## Automation and safety
 
-The daily edition runs in [CyberDailyLog Sites](https://cyberdailylog.jimblogic.chatgpt.site/) at 12:00 Europe/Madrid, with a verification and recovery window at 13:00. Check [the Sites health endpoint](https://cyberdailylog.jimblogic.chatgpt.site/api/health) for publication evidence.
+The live daily edition runs in [CyberDailyLog Sites](https://cyberdailylog.jimblogic.chatgpt.site/) at **05:00 Europe/Madrid**, with a verification and recovery checkpoint at **06:00**. Opening the dashboard or exporting an edition does not collect from upstream providers. Check [the Sites health endpoint](https://cyberdailylog.jimblogic.chatgpt.site/api/health) for publication evidence.
 
 The repository pipeline in `.github/workflows/daily-intelligence.yml` runs only on dispatch. Manual runs publish to the GitHub archive by default. Set `dry_run=true` for a preview. Every archive publication requires the source quorum and writes generated README and report outputs with the built-in `GITHUB_TOKEN`. The repository's historical publication timing describes that pipeline.
 
-The durable per-CVE ledger preserves observations and material transitions, including KEV entry, confirmed exploitation, ransomware, vendor evidence, public exploit references, severity and remediation changes. Unchanged CVEs are not presented as daily discoveries. Unknown evidence stays unknown, and an optional-source outage does not erase previously confirmed intelligence. See [CTI state and reliability](docs/cti-reliability.md) for migration, timing evidence and operating limits.
+The original Python pipeline's durable per-CVE ledger preserves observations and material transitions, including KEV entry, confirmed exploitation, ransomware, vendor evidence, public exploit references, severity and remediation changes. Unchanged CVEs are not presented as daily discoveries. Unknown evidence stays unknown, and an optional-source outage does not erase previously confirmed intelligence. See [CTI state and reliability](docs/cti-reliability.md) for migration, timing evidence and operating limits.
 
 CyberDailyLog stores defensive metadata, short attributed feed excerpts and official links. It does not execute exploit code, download malware, bypass access controls or print credentials.

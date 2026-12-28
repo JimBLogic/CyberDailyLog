@@ -40,10 +40,11 @@ export type SourceHealth = {
   itemsRejected: number;
   finishedAt: string;
   error: string | null;
+  retryAt?: string;
 };
 
 export type DeliveryAttempt = {
-  id: "github-raw" | "jsdelivr-cdn" | "official-apis" | "bundled-snapshot";
+  id: "github-raw" | "jsdelivr-cdn" | "official-apis" | "bundled-snapshot" | "sites-native";
   label: string;
   role: "primary" | "transport-backup" | "official-backup" | "offline-fallback";
   status: "used" | "available" | "failed" | "skipped" | "cooldown";
@@ -74,6 +75,8 @@ export type HistoryPoint = {
   critical: number;
   high: number;
   degraded: boolean;
+  /** Optional, derived solely from this date’s verified immutable archive. */
+  closure?: {policy: "sites-daily-v2" | "sites-daily-v3"; scheduledFor: string; deadlineAt: string; publishedAt: string; publicationId: string};
 };
 
 export type AnalystItem = {
@@ -100,14 +103,44 @@ export type CommunitySignal = {
 
 export type CommunityItem = CommunitySignal | null;
 
+/** Comparison of two immutable, bounded daily samples, not all CVEs or a CTI state feed. */
+export type NativeSampleComparison = {
+  basis: "verified-daily-samples";
+  previousDate: string;
+  currentDate: string;
+  previousCount: number;
+  currentCount: number;
+  entered: number;
+  left: number;
+  retained: number;
+  changedPriority: number;
+  changedEvidence: number;
+};
+
 export type DashboardData = {
+  nativeSampleComparison?: NativeSampleComparison;
+  nativeDaily?: import("./sites-daily").NativeDaily;
+  nativeRuntime?: {
+    policyVersion?: "sites-daily-v2" | "sites-daily-v3";
+    collectorVersion?: "sites-collector-3" | "sites-collector-4" | "sites-collector-5";
+    storage: "persistent" | "unavailable";
+    lastAttemptAt: string;
+    lastAttemptOutcome: "collected" | "partial" | "failed" | "busy" | "not-attempted";
+    lastError: string | null;
+    runId: string | null;
+    scope: string;
+    /** Versioned index of immutable daily archives, not transient observations. */
+    historySource?: "canonical-archives-v1" | "canonical-archives-v2";
+    historyWindowEnd?: string;
+    historyReadComplete?: boolean;
+  };
   schemaVersion: 1;
   project: "CyberDailyLog";
   generatedAt: string;
   coverageStart: string;
   coverageEnd: string;
   pipelineStatus: "operational" | "degraded";
-  dataMode: "live" | "official-backup" | "repository-snapshot";
+  dataMode: "live" | "official-backup" | "repository-snapshot" | "sites-native";
   deliveryOrigin: DeliveryAttempt["id"];
   deliveryChain: DeliveryAttempt[];
   coverageConfidence: "high" | "medium" | "low";

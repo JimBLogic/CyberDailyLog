@@ -1,4 +1,4 @@
-import { getDashboardData } from "@/lib/data";
+import { readDashboardData } from "@/lib/data";
 import type { Vulnerability } from "@/lib/types";
 
 function csvCell(value: unknown) {
@@ -45,7 +45,7 @@ function toCsv(vulnerabilities: Vulnerability[]) {
 export async function GET(request: Request) {
   const url = new URL(request.url);
   const format = url.searchParams.get("format") === "csv" ? "csv" : "json";
-  const data = await getDashboardData();
+  const data = await readDashboardData();
   const date = data.generatedAt.slice(0, 10);
 
   if (format === "csv") {

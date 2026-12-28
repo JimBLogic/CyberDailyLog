@@ -1,18 +1,43 @@
 # CyberDailyLog Dashboard
 
-Panel bilingüe y autónomo para convertir las salidas públicas de
-[CyberDailyLog](https://github.com/JimBLogic/CyberDailyLog) en un briefing diario
-comprensible. La misma base de código se publica en OpenAI Sites y se guarda en
-`dashboard/` del repositorio para poder ejecutarla sin Sites.
+Panel bilingüe y autónomo que consulta fuentes oficiales y guarda el informe
+en Sites. GitHub y Actions no son necesarios para recopilar, conservar ni leer
+la edición. El repositorio externo es una copia opcional del código.
+
+## Operación diaria en Sites
+
+Objetivo: 05:00 Europe/Madrid; comprobación y recuperación: 06:00, con ajuste
+automático entre horario de invierno y verano. Se reutiliza la tarea compartida
+con ABCM, ejecutando cada Site de forma independiente. No se necesita publicar
+una versión por informe ni mantener la web abierta.
+
+El contrato `sites-daily-v3` permite cerrar la edición desde las 05:00 y mide
+el plazo hasta las 06:00. Los archivos históricos conservan su política y sus
+horas originales. La caché previa a las 05:00 no impide la edición matinal;
+los límites de las fuentes y Retry-After se siguen respetando.
+
+`GET /api/intelligence` recopila y persiste mediante el endpoint público
+existente, con caché y bloqueo compartido. `GET /api/health` no recopila;
+`GET /api/daily?date=YYYY-MM-DD` permite verificar el archivo guardado.
+En este Site público no hace falta un token de acceso de servicio. Si cambia
+el acceso, el ejecutor debe obtener el acceso admitido por Sites y detenerse
+ante 401/403, sin cambiar permisos ni eludir controles.
+
+Solo un archivo leído de nuevo, con CISA y NVD completos y un intento de
+publicación coincidente, acredita el cierre. Una llamada HTTP no demuestra por
+sí sola que la tarea programada se ejecutó. GHSA, el modelo CTI de Python y su
+SLO histórico siguen fuera del alcance de esta etapa.
 
 ## Qué ofrece
 
 - priorización de CVE, señales de explotación y acciones defensivas;
 - evidencia, contexto experto y conversación comunitaria en carriles separados;
-- GitHub Raw → jsDelivr → NVD/CISA/FIRST → copia incluida como cadena de respaldo;
+- CISA KEV y NVD paginado como núcleo, EPSS, SANS ISC y comunidad como contexto;
 - frescura por cadencia, confianza de cobertura y fallos visibles;
 - interfaz en español e inglés, responsive y usable con teclado o tacto;
-- API JSON en `/api/intelligence` y exportaciones en `/api/export`.
+- API de lectura en `/api/dashboard`, estado en `/api/health`, verificación de horarios archivados bajo demanda en `/api/reliability`, archivo diario en `/api/daily?date=YYYY-MM-DD` y exportaciones en `/api/export`. La integración programada utiliza `/api/intelligence`.
+- calendario de 28 días con cierre verificado, puntualidad, huecos y metadatos de hora desconocidos separados;
+- muestra de triaje visible y disponibilidad de EPSS, sin confundirlas con la salud del transporte.
 - privacidad explicada en `/privacidad`, con solo idioma y seguimiento en el
   dispositivo y un control para borrarlos.
 
@@ -56,10 +81,12 @@ compatibilidad exclusiva del repositorio principal.
 
 ## Datos y resiliencia
 
-El camino normal lee los informes generados por el pipeline Python del
-repositorio. Las APIs oficiales solo se consultan cuando el informe principal no
-está disponible o está retrasado. Los límites, cadencias y candidatos descartados
-se documentan en [docs/SOURCE_RESILIENCE.md](docs/SOURCE_RESILIENCE.md).
+El camino normal de Sites recopila las fuentes oficiales y conserva el informe
+en R2. El lector del pipeline Python se mantiene solo como compatibilidad con
+otras formas de ejecución. Los límites, cadencias y candidatos descartados
+se documentan en [docs/SITES_NATIVE.md](docs/SITES_NATIVE.md).
+[docs/SOURCE_RESILIENCE.md](docs/SOURCE_RESILIENCE.md) describe la cadena histórica de compatibilidad.
+Consulta [la revisión operativa del 28/12](docs/NATIVE_RELIABILITY_REVIEW_20261228.md).
 
 La revisión de World Monitor y su tratamiento de licencia están en
 [INSPIRATION.md](INSPIRATION.md). No se ha copiado código AGPL ni se consume la

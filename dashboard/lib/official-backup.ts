@@ -1,9 +1,11 @@
-import { readBoundedJson } from "./bounded-json";
+import {epssBatches,validEpssBatch} from "./epss-batches";
+import { fetchNvdWindow, type PageResult } from "./nvd-window";
+import { readBoundedJson, ResponseLimitError } from "./bounded-json";
 import { calendarDate } from "./deadlines";
 import { publicationDate } from "./publication-date";
 import { boundedScore } from "./bounded-score";
 import { officialSourceHealth } from "./official-source-health";
-import type { Severity, SourceHealth, Vulnerability } from "./types";
+import type { Severity, SourceHealth, Vulnerability, AnalystItem, CommunitySignal } from "./types";
 import { essentialServerUrl } from "./network-policy";
 import { safeWebUrl } from "./safe-url";
 
@@ -15,11 +17,13 @@ const OFFICIAL_TIMEOUT_MS = 6_500;
 const OFFICIAL_CACHE_TTL_MS = 2 * 60 * 60 * 1_000;
 const NEGATIVE_CACHE_TTL_MS = 10 * 60 * 1_000;
 const NVD_WINDOW_MS = 48 * 60 * 60 * 1_000;
-const EPSS_BATCH_SIZE = 20;
+const EPSS_BATCH_SIZE = 160;
 
 type JsonRecord = Record<string, unknown>;
 
 export type OfficialBackupResult = {
+  analystBriefs?: AnalystItem[];
+  communitySignals?: CommunitySignal[];
   generatedAt: string;
   coverageStart: string;
   coverageEnd: string;
@@ -56,25 +60,42 @@ function safeSeverity(value: unknown): Severity {
     : "UNKNOWN";
 }
 
-async function fetchJson<T>(url: string) {
+function parseRetryAt(value: string | null, now: number) {
+  if (!value) return undefined;
+  const timestamp = /^\d+$/.test(value) ? now + Number(value) * 1_000 : Date.parse(value);
+  return Number.isFinite(timestamp) && timestamp <= 8.64e15 ? Math.max(now, timestamp) : undefined;
+}
+
+async function fetchJson(url: string, timeoutMs = OFFICIAL_TIMEOUT_MS): Promise<PageResult> {
   const startedAt = Date.now();
+  const signal = AbortSignal.timeout(timeoutMs);
+  const elapsed = () => Date.now() - startedAt;
   try {
     const response = await fetch(essentialServerUrl(url), {
       // Reject redirects before a second destination can bypass the host policy.
       redirect: "manual",
       headers: { Accept: "application/json" },
-      signal: AbortSignal.timeout(OFFICIAL_TIMEOUT_MS),
+      signal,
     });
     if (!response.ok) {
       await response.body?.cancel().catch(() => {});
-      return { data: null as T | null, durationMs: Date.now() - startedAt };
+      return {
+        data: null, durationMs: elapsed(), error: `HTTP ${response.status}`,
+        failure: [500, 502, 503, 504].includes(response.status) ? "transient" : undefined,
+        retryAt: parseRetryAt(response.headers.get("retry-after"), Date.now()),
+      };
     }
     return {
-      data: await readBoundedJson<T>(response),
-      durationMs: Date.now() - startedAt,
+      data: await readBoundedJson(response),
+      error: null,
+      durationMs: elapsed(),
     };
-  } catch {
-    return { data: null as T | null, durationMs: Date.now() - startedAt };
+  } catch (error) {
+    const base = { data: null, durationMs: elapsed() };
+    if (signal.aborted) return { ...base, error: "Source request timed out", failure: "transient" };
+    if (error instanceof ResponseLimitError) return { ...base, error: "Source response exceeds byte limit", failure: "limit" };
+    if (error instanceof SyntaxError) return { ...base, error: "Invalid source JSON" };
+    return { ...base, error: "Source network request failed", failure: "transient" };
   }
 }
 
@@ -265,13 +286,14 @@ async function enrichWithEpss(items: Vulnerability[]) {
   if (!candidates.length) {
     return { durationMs: 0, count: 0, ok: false };
   }
-  const url = new URL(EPSS_API_URL);
-  url.searchParams.set("cve", candidates.map((item) => item.id).join(","));
-  const response = await fetchJson<unknown>(url.toString());
-  const payload = record(response.data);
-  const scores = new Map(
-    records(payload?.data).map((item) => [text(item.cve).toUpperCase(), item]),
-  );
+  const batches=epssBatches(candidates.map(item=>item.id));
+  const responses=await Promise.all(batches.map(async ids=>{
+    const url=new URL(EPSS_API_URL);url.searchParams.set('cve',ids.join(','));url.searchParams.set('limit',String(ids.length));
+    const response=await fetchJson(url.href);
+    const valid=validEpssBatch(response.data,ids);
+    return {...response,valid,rows:valid?records(record(response.data)?.data):[]};
+  }));
+  const scores = new Map(responses.flatMap(response=>response.rows).map(item=>[text(item.cve).toUpperCase(),item]));
   for (const item of candidates) {
     const score = scores.get(item.id);
     if (!score) continue;
@@ -280,14 +302,10 @@ async function enrichWithEpss(items: Vulnerability[]) {
     item.priorityScore = initialPriority(item);
     if (item.epssScore !== null) item.reasons.push("FIRST EPSS");
   }
-  return {
-    durationMs: response.durationMs,
-    count: scores.size,
-    ok: response.data !== null,
-  };
+  return {durationMs:responses.reduce((sum,row)=>sum+row.durationMs,0),count:scores.size,ok:responses.length>0&&responses.every(row=>row.valid)};
 }
 
-async function fetchOfficialBackup(): Promise<OfficialBackupResult | null> {
+export async function collectOfficialSources(): Promise<OfficialBackupResult | null> {
   const now = Date.now();
   const coverageStart = new Date(now - NVD_WINDOW_MS);
   const nvdUrl = new URL(NVD_API_URL);
@@ -296,10 +314,10 @@ async function fetchOfficialBackup(): Promise<OfficialBackupResult | null> {
   nvdUrl.searchParams.set("resultsPerPage", "2000");
 
   const [nvd, cisa] = await Promise.all([
-    fetchJson<unknown>(nvdUrl.toString()),
-    fetchJson<unknown>(CISA_KEV_URL),
+    fetchNvdWindow(nvdUrl, fetchJson),
+    fetchJson(CISA_KEV_URL),
   ]);
-  if (nvd.data === null && cisa.data === null) return null;
+
 
   const nvdHealth = officialSourceHealth(nvd.data, "nvd");
   const cisaHealth = officialSourceHealth(cisa.data, "cisa");
@@ -319,11 +337,11 @@ async function fetchOfficialBackup(): Promise<OfficialBackupResult | null> {
       (Date.parse(b.publishedAt) || 0) - (Date.parse(a.publishedAt) || 0),
   );
 
-  const generatedAt = new Date(now).toISOString();
+  const generatedAt = new Date().toISOString();
   return {
     generatedAt,
     coverageStart: coverageStart.toISOString(),
-    coverageEnd: generatedAt,
+    coverageEnd: new Date(now).toISOString(),
     vulnerabilities: items.slice(0, 160),
     sourceHealth: [
       {
@@ -336,7 +354,8 @@ async function fetchOfficialBackup(): Promise<OfficialBackupResult | null> {
         itemsAccepted: items.filter((item) => item.sourceName === "NVD API 2.0").length,
         itemsRejected: nvdHealth.rejected,
         finishedAt: generatedAt,
-        error: nvdHealth.error,
+        error: nvd.error ?? nvdHealth.error,
+        ...(nvd.retryAt === undefined ? {} : { retryAt: new Date(nvd.retryAt).toISOString() }),
       },
       {
         source: "official_cisa_backup",
@@ -348,7 +367,7 @@ async function fetchOfficialBackup(): Promise<OfficialBackupResult | null> {
         itemsAccepted: items.filter((item) => item.cisaKev).length,
         itemsRejected: cisaHealth.rejected,
         finishedAt: generatedAt,
-        error: cisaHealth.error,
+        error: cisa.error ?? cisaHealth.error,
       },
       {
         source: "official_epss_backup",
@@ -370,7 +389,7 @@ export async function getOfficialBackup() {
   const now = Date.now();
   if (officialCache && officialCache.expiresAt > now) return officialCache.result;
   if (!officialInFlight) {
-    officialInFlight = fetchOfficialBackup()
+    officialInFlight = collectOfficialSources()
       .then((result) => {
         officialCache = {
           result,

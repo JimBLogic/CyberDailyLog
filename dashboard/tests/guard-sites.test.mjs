@@ -1,3 +1,4 @@
+process.env.CDL_LEGACY_COMPAT = "1";
 import assert from 'node:assert/strict';
 import test from 'node:test';
 const {default:worker}=await import('../dist/server/index.js');

@@ -26,3 +26,8 @@ test("CISA validates catalog counts and record identities", () => {
   assert.equal(health({ count: 1, vulnerabilities: [{}] }, "cisa").rejected, 1);
   assert.equal(health({ count: 2, vulnerabilities: [...catalog.vulnerabilities, ...catalog.vulnerabilities] }, "cisa").rejected, 1);
 });
+
+test("an empty bounded NVD window is valid, an empty full CISA catalog is not", () => {
+  assert.equal(health({ ...nvd, totalResults: 0, vulnerabilities: [] }, "nvd").status, "healthy");
+  assert.equal(health({ count: 0, vulnerabilities: [] }, "cisa").status, "degraded");
+});
