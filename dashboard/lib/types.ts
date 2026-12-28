@@ -103,6 +103,11 @@ export type CommunitySignal = {
 
 export type CommunityItem = CommunitySignal | null;
 
+/** Only the observed native signals needed to explain a change between closes. */
+export type NativeSampleSignals = Pick<Vulnerability,
+  "priorityScore" | "cvssScore" | "epssScore" | "cisaKev" | "knownExploited" | "knownRansomwareUse"
+>;
+
 /** Comparison of two immutable, bounded daily samples, not all CVEs or a CTI state feed. */
 export type NativeSampleComparison = {
   basis: "verified-daily-samples";
@@ -115,6 +120,8 @@ export type NativeSampleComparison = {
   retained: number;
   changedPriority: number;
   changedEvidence: number;
+  /** Omitted on older projections. An empty array means no retained CVE changed. */
+  changes?: Array<{ id: string; before: NativeSampleSignals; after: NativeSampleSignals }>;
 };
 
 export type DashboardData = {

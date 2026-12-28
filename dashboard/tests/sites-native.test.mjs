@@ -283,7 +283,9 @@ test('sample comparison is precise, bounded, and only compares verified daily sa
  await refresh({bucket:b,collect:async()=>second,now:()=>next});
  const data=await context.exports.readPersistedDashboard({bucket:b,now:()=>next+1000});
  const comparison=JSON.parse(JSON.stringify(data.nativeSampleComparison));
- assert.deepEqual(comparison,{basis:'verified-daily-samples',previousDate:'2026-11-06',currentDate:'2026-11-07',previousCount:2,currentCount:2,entered:1,left:1,retained:1,changedPriority:1,changedEvidence:1});
+ const flags={cvssScore:8,cisaKev:false,knownExploited:false,knownRansomwareUse:false};
+ assert.deepEqual(comparison,{basis:'verified-daily-samples',previousDate:'2026-11-06',currentDate:'2026-11-07',previousCount:2,currentCount:2,entered:1,left:1,retained:1,changedPriority:1,changedEvidence:1,
+  changes:[{id:'CVE-2026-12345',before:{...flags,priorityScore:8,epssScore:null},after:{...flags,priorityScore:9,epssScore:0.2}}]});
  const prior=await context.exports.readDailyArchive(b,'2026-11-06'),current=await context.exports.readDailyArchive(b,'2026-11-07');
  const compare=context.exports.compareNativeSamples;
  assert.equal(compare({...current,vulnerabilities:[current.vulnerabilities[0],current.vulnerabilities[0]]},prior),null);
@@ -292,6 +294,66 @@ test('sample comparison is precise, bounded, and only compares verified daily sa
  assert.equal(compare(prior,current),null);
  let reads=0;const get=b.get;b.get=async k=>{if(k.includes('/daily/'))reads++;return get(k)};
  await context.exports.readPersistedDashboard({bucket:b,now:()=>next+2000});assert.equal(reads,1);
+});
+
+const sampleRow = {
+ id:'CVE-2026-34567', priorityScore:0.5, cvssScore:null, epssScore:null, severity:'UNKNOWN',
+ cisaKev:false, knownExploited:false, knownRansomwareUse:false,
+};
+async function samplePair(first,second) {
+ const b=bucket(), next=now+2*86400000;
+ for (const [at,vulnerabilities] of [[now,first],[next,second]]) {
+   const collect=async()=>({...result,generatedAt:new Date(at).toISOString(),vulnerabilities});
+   await refresh({bucket:b,collect,now:()=>at});
+ }
+ return {b,next,prior:await context.exports.readDailyArchive(b,'2026-11-06'),
+   current:await context.exports.readDailyArchive(b,'2026-11-08')};
+}
+
+test('retained CVE details use dated closes across gaps, preserve zero and ignore later observations',async()=>{
+ const zero={...sampleRow,epssScore:0}, stable={...sampleRow,id:'CVE-2026-34568'};
+ const flagged={...sampleRow,id:'CVE-2026-34569',priorityScore:5.5,cisaKev:true,knownExploited:true};
+ const {b,next,prior,current}=await samplePair([sampleRow,stable,flagged],[
+   {...flagged,knownRansomwareUse:true,priorityScore:7.5},zero,{...stable,title:'new title'},
+ ]);
+ const later=next+16*60000;
+ await refresh({bucket:b,collect:async()=>({...result,generatedAt:new Date(later).toISOString(),vulnerabilities:[stable]}),now:()=>later});
+ const data=await context.exports.readPersistedDashboard({bucket:b,now:()=>later+1});
+ assert.equal(data.vulnerabilities.length,1);
+ const change=data.nativeSampleComparison;
+ assert.equal(change.previousDate,'2026-11-06');
+ assert.equal(change.currentDate,'2026-11-08');
+ assert.equal(change.retained,3);
+ assert.equal(change.changedPriority,1);
+ assert.equal(change.changedEvidence,2);
+ assert.equal(change.changes.length,2);
+ assert.equal(change.changes[0].id,flagged.id);
+ assert.equal(change.changes[0].before.knownRansomwareUse,false);
+ assert.equal(change.changes[0].after.knownRansomwareUse,true);
+ assert.equal(change.changes[1].id,sampleRow.id);
+ assert.equal(change.changes[1].before.epssScore,null);
+ assert.equal(change.changes[1].after.epssScore,0);
+ const same=context.exports.compareNativeSamples({...current,vulnerabilities:prior.vulnerabilities},prior);
+ assert.equal(same.changes.length,0);
+ assert.equal(same.changedEvidence,0);
+ assert.equal(same.changedPriority,0);
+});
+
+test('archive comparisons reject malformed evidence or inconsistent sample counts in either close',async()=>{
+ const {prior,current}=await samplePair([sampleRow],[sampleRow]);
+ const compare=context.exports.compareNativeSamples;
+ for (const patch of [
+   {epssScore:-1},{epssScore:1.1},{epssScore:'0'},{epssScore:NaN},{cvssScore:11},{cvssScore:-1},
+   {cvssScore:undefined},{cisaKev:0},{knownExploited:null},{knownRansomwareUse:'false'},
+ ]) {
+   const vulnerabilities=[{...sampleRow,...patch}];
+   assert.equal(compare({...current,vulnerabilities},prior),null);
+   assert.equal(compare(current,{...prior,vulnerabilities}),null);
+ }
+ for (const patch of [{assessed:2},{aboveThreshold:1},{immediateAttentionCount:1},{minimumPriority:4}]) {
+   assert.equal(compare({...current,...patch},prior),null);
+   assert.equal(compare(current,{...prior,...patch}),null);
+ }
 });
 
 test('explicit timing verification scans archives without source collection or storage writes',async()=>{
