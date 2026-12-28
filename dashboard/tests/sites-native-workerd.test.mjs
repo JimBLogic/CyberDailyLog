@@ -46,6 +46,18 @@ for (const scenario of ['healthy','slow-recovery','unavailable']) test(`native c
   const archive=await mf.dispatchFetch('https://native.invalid/api/daily?date='+data.nativeDaily.date);assert.equal(archive.status,shouldClose?200:404);
   if(shouldClose)assert.equal((await archive.json()).nativeDaily.publicationId,data.nativeDaily.publicationId);
   if(scenario==='healthy'){
+   // Actual compiled Worker integration, synthetic upstream and real local R2.
+   const before=(await bucket.list()).objects.map(x=>x.key).sort();
+   const longitudinal=await mf.dispatchFetch('https://native.invalid/api/longitudinal?id=CVE-2026-12345');
+   assert.equal(longitudinal.status,200);const long=await longitudinal.json();
+   if(shouldClose){
+    assert.equal(long.source,'checkpoint');assert.equal(long.sampleCloses,1);assert.equal(long.receivedCloses,1);
+    assert.equal(long.entry.cvss.value.score,9.8);assert.equal(long.entry.epss.value,.8);
+    assert.ok(before.includes('cyberdailylog/native/longitudinal-v1/daily/'+data.nativeDaily.date+'.json'));
+   }
+   const invalid=await mf.dispatchFetch('https://native.invalid/api/longitudinal?id=invalid');assert.equal(invalid.status,400);
+   const after=(await bucket.list()).objects.map(x=>x.key).sort();assert.deepEqual(before,after);
+   assert.equal(calls.length,expectedCalls,'longitudinal read must not recollect');
    assert.equal(data.pipelineStatus,'operational');assert.equal(data.coverageState,'limited');
    const dashboard=await mf.dispatchFetch('https://native.invalid/api/dashboard');const displayed=await dashboard.json();
    assert.equal(dashboard.status,200);assert.equal(displayed.pipelineStatus,'operational');assert.equal(displayed.coverageState,'limited');

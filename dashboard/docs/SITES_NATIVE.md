@@ -136,3 +136,11 @@ non-KEV record can score at most 4.5 and KEV starts at 5.5. A threshold
 of 5 therefore duplicates KEV membership on complete inputs. Keep the
 Python model and lifecycle archive separate. Cross-check raw dashboard,
 exports and 28 dated reads with qa/verify_native.py in the GitHub mirror.
+
+## Longitudinal CTI extension
+
+The [native longitudinal evidence contract](NATIVE_LONGITUDINAL.md) adds an
+explicit read-only lookup and future publication-bound observation sidecars.
+It does not change the v3 close, scoring heuristic, provider schedule or
+historical archive semantics. Full source observation persistence is only
+established after a normal verified publication.

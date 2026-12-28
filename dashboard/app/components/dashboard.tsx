@@ -9,6 +9,7 @@ import { coreSourcesComplete } from "@/lib/sites-daily";
 import { NativeHistory } from "./native-history";
 import { ChangeLog, sameEdition, share, inQueue, kevAvailable, percent, TriageQueues, type Queue } from "./native-triage";
 import { NativeMethodology } from "./native-methodology";
+import { NativeLongitudinalPanel } from "./native-longitudinal-panel";
 import { NativeEvidencePanel } from "./native-evidence-panel";
 import { OperationalStatus, CtiHistory } from "./operational-status";
 import { ServiceNoticeDialog } from "./service-notice-dialog";
@@ -2479,6 +2480,7 @@ function ArchiveIntro({ view, language }: { view: View; language: Language }) {
 }
 
 function DetailDialog({
+  native,
   comparison,
   item,
   language,
@@ -2489,6 +2491,7 @@ function DetailDialog({
   item: Vulnerability;
   language: Language;
   onClose: () => void;
+  native: boolean;
   comparison?: DashboardData["nativeSampleComparison"];
   watched: boolean;
   onWatchlist: () => void;
@@ -2580,6 +2583,7 @@ function DetailDialog({
           <p className="dialog-summary">{item.summary}</p>
           <details className="evidence-guide"><summary>{language === "es" ? "Cómo leer estas señales" : "How to read these signals"}</summary><p>{language === "es" ? "CVSS describe severidad técnica. EPSS estima probabilidad de explotación a 30 días. CISA KEV registra explotación conocida. Ninguna señal confirma por sí sola que tu versión esté afectada: contrasta producto y versión con el aviso original." : "CVSS describes technical severity. EPSS estimates exploitation probability over 30 days. CISA KEV records known exploitation. No signal alone confirms that your version is affected: check the product and version in the original advisory."}</p></details>
           <ChangeLog comparison={comparison} language={language} only={item.id} />
+          {native && <NativeLongitudinalPanel key={item.id} id={item.id} language={language} />}
           <CtiHistory item={item} language={language} />
           <div className="dialog-section">
             <span>{t.reasons}</span>
@@ -2980,6 +2984,7 @@ export function Dashboard({ initialData, renderedAt }: { initialData: DashboardD
 
       {selected ? (
         <DetailDialog
+          native={native}
           item={selected}
           comparison={sameEdition(data) ? comparison : undefined}
           language={language}
@@ -3024,6 +3029,7 @@ function SitesEngineering({data, language, now}: {data: DashboardData; language:
     <SitesStatus data={data} language={language} now={now} />
     <article className="paper-panel"><h2>{es ? "Límites y evidencia" : "Limits and evidence"}</h2><p>{es ? "La puntuación es la heurística del recopilador oficial; no es el modelo CTI stateful de Python. La telemetría y el SLO históricos de GitHub no se mezclan con esta etapa. La telemetría diaria de Sites tiene su propio contrato y archivo. GHSA y el CTI original siguen fuera del alcance; una solicitud HTTP no se atribuye automáticamente al programador." : "Scores use the official collector heuristic, not the stateful Python CTI model. Historical GitHub telemetry and SLO are not mixed into this phase. Sites daily telemetry has its own contract and archive. GHSA and original CTI remain outside this scope; an HTTP request is not automatically attributed to the scheduler."}</p>
     <ChangeLog comparison={data.nativeSampleComparison} language={language} />
+    <NativeLongitudinalPanel language={language} />
     <p>run_id: {data.nativeRuntime?.runId ?? "—"}</p><a href="/api/dashboard">JSON API</a></article></section>;
 }
 

@@ -8,6 +8,7 @@ import { officialSourceHealth } from "./official-source-health";
 import type { Severity, SourceHealth, Vulnerability, AnalystItem, CommunitySignal } from "./types";
 import { essentialServerUrl } from "./network-policy";
 import { safeWebUrl } from "./safe-url";
+import type { Observation } from "./native-longitudinal";
 
 const CISA_KEV_URL =
   "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json";
@@ -28,6 +29,7 @@ export type OfficialBackupResult = {
   coverageStart: string;
   coverageEnd: string;
   vulnerabilities: Vulnerability[];
+  observations?: Observation[];
   sourceHealth: SourceHealth[];
 };
 
@@ -338,11 +340,33 @@ export async function collectOfficialSources(): Promise<OfficialBackupResult | n
   );
 
   const generatedAt = new Date().toISOString();
+  // Preserve all valid observations already returned by the two core sources.
+  // CISA-only rows do not supply a CVSS or NVD withdrawal assertion.
+  const observed=new Map<string,Observation>();
+  for(const [id,cisa] of cisaMap){
+    observed.set(id,{id,nvd:false,kev:true,ransomware:/^known$/i.test(text(cisa.knownRansomwareCampaignUse)),
+      cvss:null,cvssVersion:null,epss:null,withdrawn:null,modifiedAt:null});
+  }
+  const rawNvd=new Map(records(record(nvd.data)?.vulnerabilities).flatMap(wrapper=>{
+    const cve=record(wrapper.cve);return cve?[[text(cve.id).toUpperCase(),cve] as const]:[];
+  }));
+  for(const item of items){
+    const raw=rawNvd.get(item.id);
+    const nvdOrigin=item.sourceName==="NVD API 2.0"&&!!raw;
+    const modified=text(raw?.lastModified);
+    const status=text(raw?.vulnStatus);
+    observed.set(item.id,{id:item.id,nvd:nvdOrigin,kev:cisaHealth.status==="healthy"?item.cisaKev:null,
+      ransomware:item.cisaKev?item.knownRansomwareUse:null,
+      cvss:nvdOrigin?item.cvssScore:null,cvssVersion:nvdOrigin?item.cvssVersion:null,epss:item.epssScore,
+      withdrawn:nvdOrigin&&/^(rejected|received|awaiting analysis|undergoing analysis|analyzed|modified|deferred)$/i.test(status)?/^rejected$/i.test(status):null,
+      modifiedAt:nvdOrigin?publicationDate(modified)||null:null});
+  }
   return {
     generatedAt,
     coverageStart: coverageStart.toISOString(),
     coverageEnd: new Date(now).toISOString(),
     vulnerabilities: items.slice(0, 160),
+    observations:[...observed.values()].sort((a,b)=>a.id.localeCompare(b.id)),
     sourceHealth: [
       {
         source: "official_nvd_backup",

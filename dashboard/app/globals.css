@@ -4631,3 +4631,10 @@ main .view-heading h1, .view-heading p, .view-heading > div, .priority-card, .he
   .view-heading .export-actions { display:flex; gap:.5rem; flex-wrap:wrap; }
   .vulnerability-row .vulnerability-main, .vulnerability-row .vulnerability-flags { min-width:0; overflow-wrap:anywhere; }
 }
+
+.native-longitudinal { margin-block: 1rem; padding: 1rem; overflow-wrap: anywhere; }
+.native-longitudinal h3 { margin-block: 0 .65rem; }
+.native-longitudinal p { margin-block: .6rem; }
+.native-longitudinal ul { padding-inline-start: 1.25rem; }
+.native-longitudinal li { margin-block: .5rem; }
+.native-longitudinal .button { max-width: 100%; white-space: normal; }

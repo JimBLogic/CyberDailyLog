@@ -1,5 +1,12 @@
 # Changelog
 
+## Sites v68/v67 maintenance / v66 — 2026-12-28
+
+- v67/v68: offline generator formatting only, byte-identical historical index.
+- Restore longitudinal observation history, distinguish missing data from changes, and preserve the original scoring regime.
+- Independently reproduce 80,525 historical first-observation dates and 26 verified native archived samples; store future full received observations in publication-bound sidecars and 16 checkpoint shards.
+- Add read-only aggregate and individual CVE history, regression tests and synthetic capacity benchmark. First production checkpoint remains pending the normal daily publication. [Release evidence](docs/sites-release-2026-12-28-v66.md).
+
 ## Sites v65 candidate and v64 — 2026-12-28
 
 - Preserve v64 spacing and wordmark changes. Fit the five sections on narrow screens. Open KEV, critical outside KEV and all candidates directly.
