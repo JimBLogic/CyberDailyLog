@@ -118,3 +118,21 @@ rewrite or state write occurs. Ordinary page reads do not initiate that
 backfill, but can reuse the warmed verification. The UI offers this check
 only while timing is incomplete and does not promise persistence of the
 manual view across cold runtimes.
+
+## Archive comparison and review queues · 2026-12-28
+
+The optional `comparison.changes` projection compares CVE IDs present in
+both verified daily samples. Use the actual pair of Madrid dates returned.
+A CVE leaving the sample does not establish a fix or withdrawal. A missing
+EPSS probability is unknown. A score change and an evidence change can
+describe the same record. Never sum those counters. The dashboard only
+offers the latest details from this comparison for a matched edition.
+The projection uses existing reads. No stored object or schedule changes.
+
+Known exploitation is attributed to the CISA KEV match. The separate
+critical review queue selects CVSS >= 9 outside KEV when the catalog is
+available. Neither establishes local exposure. In the native model a
+non-KEV record can score at most 4.5 and KEV starts at 5.5. A threshold
+of 5 therefore duplicates KEV membership on complete inputs. Keep the
+Python model and lifecycle archive separate. Cross-check raw dashboard,
+exports and 28 dated reads with qa/verify_native.py in the GitHub mirror.

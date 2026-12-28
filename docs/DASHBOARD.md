@@ -1,6 +1,6 @@
 # Full-stack dashboard
 
-**[Open the live CyberDailyLog dashboard](https://cyberdailylog.jimblogic.chatgpt.site/)** · [Native operating contract](../dashboard/docs/SITES_NATIVE.md) · [Latest release verification](sites-release-2026-12-28.md)
+**[Open the live CyberDailyLog dashboard](https://cyberdailylog.jimblogic.chatgpt.site/)** · [Native operating contract](../dashboard/docs/SITES_NATIVE.md) · [Latest release verification](sites-release-2026-12-28-v65.md)
 
 CyberDailyLog has two independent, reproducible paths. The current public dashboard runs in Sites and collects official sources directly. The original Python generator and its GitHub archives remain available as a separate, dispatch-only implementation. Their source coverage, scoring and timing contracts are different.
 
@@ -58,3 +58,17 @@ Privacy remains explicit: [public privacy page](https://cyberdailylog.jimblogic.
 ## Migration regression addressed
 
 On 2026-11-06 the independent collector migration routed both Methodology and Engineering to the same component. v63 restores a dedicated bilingual native scoring guide and changes the native chart to prioritize the above-threshold count; the 160-candidate cap remains visible as sample context, not a global count. Historical CTI scoring, GHSA, and native publication history remain distinct.
+
+
+## Native comparison and verification
+
+The Worker projects the two dated, verified archives onto the intersection
+of normalized CVE IDs. The optional comparison.changes array preserves
+before and after values. The client presents changes separately from sample
+turnover and restricts links to matching editions. No second collection,
+persistent schema change or cross-model score conversion is needed.
+
+1. Install the Python package and development requirements. Run pytest, Ruff and mypy.
+2. In dashboard run npm ci, npm test, npm run typecheck, npm run lint and npm run validate:artifact. Run npm run verify:mirror -- /absolute/path/to/Sites/checkout against the exact release.
+3. Capture read-only responses using the paths at the top of [the offline verifier](../qa/verify_native.py). Run python qa/verify_native.py YYYY-MM-DD --evidence /path/to/capture --require-changes.
+4. Match run and publication IDs across deployment. Verify the 28 dated reads using each archive's original policy. Inspect task history separately to attribute scheduled runs.

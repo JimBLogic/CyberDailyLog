@@ -1,5 +1,11 @@
 # Changelog
 
+## Sites v65 candidate and v64 — 2026-12-28
+
+- Preserve v64 spacing and wordmark changes. Fit the five sections on narrow screens. Open KEV, critical outside KEV and all candidates directly.
+- Expose per-CVE evidence changes from verified daily samples and a dated, accessible archive view. Correct native freshness, zero and missing-value displays.
+- Add offline replay and upgrade compatible Cloudflare development tools. See [release evidence](docs/sites-release-2026-12-28-v65.md).
+
 ## Sites v63 / v62 — 2026-12-28
 
 - Restore distinct native Methodology and Engineering views; explain measured scoring and correct the native history chart scale and date labels.

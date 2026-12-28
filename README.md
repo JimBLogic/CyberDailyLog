@@ -6,6 +6,10 @@ CyberDailyLog has two independently reproducible paths: the live Sites-native da
 
 ### Current Sites-native edition
 
+[Start triage](https://cyberdailylog.jimblogic.chatgpt.site/) · [Architecture](docs/DASHBOARD.md) · [Migration, parity and test evidence](docs/sites-release-2026-12-28-v65.md)
+
+Use the KEV queue to check known exploitation, then review critical CVSS outside KEV against your inventory. Inspect evidence changes between two dated samples. An absent score is unknown and a sample exit proves no remediation.
+
 - [Public health and today's verified closure](https://cyberdailylog.jimblogic.chatgpt.site/api/health)
 - [Read-only dashboard data](https://cyberdailylog.jimblogic.chatgpt.site/api/dashboard)
 - [28-day archive timing verification](https://cyberdailylog.jimblogic.chatgpt.site/api/reliability)
