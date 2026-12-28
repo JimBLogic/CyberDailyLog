@@ -21,3 +21,7 @@ Rollback code via prior v65 without resetting R2; longitudinal keys are separate
 ## v67 maintenance follow-up
 
 Sites v67 source `52338b2b3431b8cb4fbd805f9262d71da249d473` only reformats the offline Python date-index generator to satisfy the repository-wide pinned Ruff 0.12.10 check. The regenerated 506,317-byte index is byte-for-byte identical; no runtime source or data changes. Build and artifact validation passed. The source mirror includes this formatting correction.
+
+## Final repository formatting gate (v68)
+
+The repository Ruff config specifies line length 120, unlike the standalone formatter default. Corrected the offline generator against the exact repository `pyproject.toml`, verified lint and format with Ruff 0.12.10, and regenerated the identical historical index. Final Sites source commit `ac0c444304ad6aaf6e5a8b7a43c6b1186b35e019`. No change to runtime or data. The final package passes the build artifact validation.
