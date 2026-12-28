@@ -798,7 +798,7 @@ async function fetchDashboardData(): Promise<DashboardData> {
   };
 }
 
-export async function getDashboardData(): Promise<DashboardData> {
+export async function getLegacyDashboardData(): Promise<DashboardData> {
   const now = Date.now();
   if (cachedSnapshot && cachedSnapshot.expiresAt > now) {
     return cachedSnapshot.data;
@@ -826,4 +826,21 @@ export async function getDashboardData(): Promise<DashboardData> {
   }
 
   return refreshInFlight;
+}
+
+// Legacy transport remains available only for explicit compatibility checks.
+// Production defaults to Sites; no GitHub request is made on this path.
+export async function getDashboardData(): Promise<DashboardData> {
+  if (process.env.CDL_LEGACY_COMPAT === "1") return getLegacyDashboardData();
+  const { getSitesDashboardData } = await import("./sites-data");
+  return getSitesDashboardData();
+}
+
+// Public presentation paths only read the snapshot committed by the native updater.
+export async function readDashboardData(): Promise<DashboardData> {
+  // Explicit compatibility mode reads the last collected report, without starting
+  // or waiting on a refresh; a cold process uses the dated bundled snapshot.
+  if (process.env.CDL_LEGACY_COMPAT === "1") return cachedSnapshot?.data ?? cloneFallback();
+  const { readSitesDashboardData } = await import("./sites-data");
+  return readSitesDashboardData();
 }

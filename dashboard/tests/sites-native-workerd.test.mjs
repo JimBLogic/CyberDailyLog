@@ -1,0 +1,90 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {readFile,readdir} from 'node:fs/promises';
+import {resolve,sep} from 'node:path';
+import {Miniflare} from 'miniflare';
+const root=resolve(import.meta.dirname,'../dist/server');
+const modules=Object.fromEntries(await Promise.all((await readdir(root,{recursive:true})).filter(n=>n.endsWith('.js')).map(async n=>[n.split(sep).join('/'),{type:'esm',contents:await readFile(resolve(root,n),'utf8')}])));
+for (const scenario of ['healthy','slow-recovery','unavailable']) test(`native compiled Worker, R2 persistence and zero GitHub calls: ${scenario}`,{timeout:60000},async()=>{
+ const fail=scenario==='unavailable', recovery=scenario==='slow-recovery';
+ const calls=[];const now=new Date().toISOString();let nvdRequests=0;
+ const mf=new Miniflare({host:'127.0.0.1',port:0,cf:false,telemetry:{enabled:false},workers:[{config:{name:'native-sites-contract',env:{BUCKET:{type:'r2',name:'native-test'}},compatibilityDate:'2026-10-16',compatibilityFlags:['nodejs_compat'],manifest:{mainModule:'index.js',modulesRoot:root,modules}},dev:{outboundService:{type:'fetcher',handler:async request=>{
+  const u=new URL(request.url);calls.push(u.hostname);assert.ok(['www.cisa.gov','services.nvd.nist.gov','api.first.org','isc.sans.edu','hn.algolia.com'].includes(u.hostname));
+  if(fail)return new Response('Unavailable',{status:503});
+  if(u.hostname==='isc.sans.edu')return new Response(`<rss><channel><item><title>Test security diary</title><pubDate>${new Date(now).toUTCString()}</pubDate><link>https://isc.sans.edu/diary/123</link><description>Trusted context</description></item></channel></rss>`);
+  if(u.hostname==='hn.algolia.com')return Response.json({hits:[{objectID:'123',title:'Security analysis',points:12,num_comments:3,created_at:now,url:'https://isc.sans.edu/diary/123'}]});
+  if(u.hostname==='services.nvd.nist.gov'){
+   if(recovery && ++nvdRequests===1)return new Response('Try again',{status:503,headers:{'Retry-After':'1'}});
+   if(recovery)await new Promise(resolve=>setTimeout(resolve,7_000));
+   return Response.json({totalResults:1,startIndex:0,resultsPerPage:2000,vulnerabilities:[{cve:{id:'CVE-2026-12345',published:now,descriptions:[{lang:'en',value:'Runtime vulnerability fixture'}],metrics:{cvssMetricV31:[{cvssData:{baseScore:9.8,baseSeverity:'CRITICAL',version:'3.1'}}]}}}]});
+  }
+  if(u.hostname==='www.cisa.gov')return Response.json({count:1,vulnerabilities:[{cveID:'CVE-2026-12345',vulnerabilityName:'Native runtime fixture',dateAdded:now.slice(0,10)}]});
+  return Response.json({status:'OK',total:1,data:[{cve:'CVE-2026-12345',epss:'0.8',percentile:'0.99'}]});
+ }}}}]});
+ try{
+  const responses=await Promise.all([mf.dispatchFetch('https://native.invalid/api/intelligence'),mf.dispatchFetch('https://native.invalid/api/intelligence')]);
+  const data=await responses[0].json();assert.equal(responses[0].status,200);assert.equal(data.dataMode,'sites-native');assert.equal(data.deliveryOrigin,'sites-native');assert.equal(data.nativeRuntime.storage,'persistent');
+  assert.equal(data.publicationReliability,null);assert.equal(data.vulnerabilities.length,fail?0:1);assert.equal(data.nativeRuntime.lastAttemptOutcome,fail?'failed':'collected');assert.equal(data.generatedAt.length>0,!fail);
+  const expectedCalls=recovery?6:5;
+  assert.equal(calls.length,expectedCalls,`unexpected requests: ${calls.join(', ')}; ${data.sourceHealth.map(row=>`${row.source}: ${row.error}`).join(', ')}`);
+  assert.equal(calls.filter(host=>host==='services.nvd.nist.gov').length,fail||recovery?2:1);
+  const bucket=await mf.getR2Bucket('BUCKET');const stored=await (await bucket.get('cyberdailylog/native/state-v1.json')).json();assert.equal(stored.data.nativeRuntime.runId,data.nativeRuntime.runId);
+  assert.equal(await bucket.get('cyberdailylog/native/refresh-lock-v1.json'),null);
+  const html=await(await mf.dispatchFetch('https://native.invalid/',{headers:{accept:'text/html'}})).text();
+  if(fail)assert.match(html,/Todavía no hay una recopilación válida/);
+  else {
+   assert.doesNotMatch(html,/<dialog\b[^>]*class="service-notice-dialog"/,'recovered service must suppress both opening notices');
+   assert.doesNotMatch(html,/Informe actualizado · Sites independiente/,'the old banner must not occupy the page');
+   assert.ok(html.includes(data.generatedAt),'the report timestamp remains available');
+  }
+  assert.match(html,/hora de Madrid/);assert.match(html,/Objetivo diario: 05:00/);assert.doesNotMatch(html,/Conectado al repositorio/);
+  const healthResponse=await mf.dispatchFetch('https://native.invalid/api/health');
+  // A healthy observation before 05:00 Madrid is persisted but cannot close the day.
+  // Fixed-clock unit tests cover both sides of 05:00; this real Worker uses wall time.
+  const shouldClose=!fail&&data.nativeDaily.attempts[0].started_at>=data.nativeDaily.scheduledFor;
+  const health=await healthResponse.json();assert.equal(health.daily.coreComplete,shouldClose);assert.equal(calls.length,expectedCalls,'health must not collect');
+  const archive=await mf.dispatchFetch('https://native.invalid/api/daily?date='+data.nativeDaily.date);assert.equal(archive.status,shouldClose?200:404);
+  if(shouldClose)assert.equal((await archive.json()).nativeDaily.publicationId,data.nativeDaily.publicationId);
+  if(scenario==='healthy'){
+   assert.equal(data.pipelineStatus,'operational');assert.equal(data.coverageState,'limited');
+   const dashboard=await mf.dispatchFetch('https://native.invalid/api/dashboard');const displayed=await dashboard.json();
+   assert.equal(dashboard.status,200);assert.equal(displayed.pipelineStatus,'operational');assert.equal(displayed.coverageState,'limited');
+   const invalidDay=await mf.dispatchFetch('https://native.invalid/api/daily?date=2026-02-30');
+   assert.equal(invalidDay.status,400);
+   const missingDay=await mf.dispatchFetch('https://native.invalid/api/daily?date=2024-02-29');
+   assert.equal(missingDay.status,404);
+   assert.equal(calls.length,expectedCalls,'archive reads must not recollect');
+   // Seed two dated synthetic archives like the detected 04/12 and 09/12 discrepancies,
+   // deliberately retaining the wrong nested history. Keep this regression relative to wall time.
+   const current=displayed.nativeDaily.date;
+   const days=[19,14,5,4].map(ago=>new Date(Date.parse(current+'T12:00:00Z')-ago*86400000).toISOString().slice(0,10));
+   const previousRaw=await (await bucket.get('cyberdailylog/native/state-v1.json')).json();
+   const fakeRows=days.map((date,index)=>({date,assessed:160,aboveThreshold:index===0?28:index===1?27:99,immediateAttention:25,critical:135,high:1,degraded:false}));
+   const keys=[];
+   for(const date of days.slice(0,2)) {
+    const generatedAt=date+'T05:10:00.000Z',scheduledFor=date+'T05:00:00.000Z',deadlineAt=date+'T06:00:00.000Z';
+    const id='synthetic-'+date;
+    const evidence={...previousRaw.data,generatedAt,assessed:160,aboveThreshold:25,immediateAttentionCount:25,history:fakeRows,
+      distribution:previousRaw.data.distribution.map(row=>({...row,count:row.key==='CRITICAL'?135:row.key==='HIGH'?1:row.key==='UNKNOWN'?24:0})),
+      nativeDaily:{...previousRaw.data.nativeDaily,date,scheduledFor,deadlineAt,status:'complete',coreComplete:true,publishedAt:generatedAt,publicationId:id,
+       attempts:[{run_id:id,trigger:'http',started_at:scheduledFor,finished_at:generatedAt,outcome:'published',recovered_from:null,publication_id:id}]}};
+    const key='cyberdailylog/native/daily/'+date+'.json';await bucket.put(key,JSON.stringify(evidence));keys.push(key);
+   }
+   const legacy={...previousRaw,data:{...previousRaw.data,history:fakeRows,pipelineStatus:'degraded',nativeRuntime:{...previousRaw.data.nativeRuntime,historySource:undefined,historyWindowEnd:undefined,historyReadComplete:undefined}}};
+   const rawText=JSON.stringify(legacy);await bucket.put('cyberdailylog/native/state-v1.json',rawText);
+   const originals=await Promise.all(keys.map(async key=>await(await bucket.get(key)).text()));
+   const fixed=await(await mf.dispatchFetch('https://native.invalid/api/dashboard')).json();
+   for(const date of days.slice(0,2))assert.equal(fixed.history.find(point=>point.date===date)?.aboveThreshold,25);
+   for(const date of days.slice(2))assert.equal(fixed.history.some(point=>point.date===date),false);
+   assert.equal(fixed.pipelineStatus,'operational');assert.equal(fixed.coverageState,'limited');
+   assert.equal(await(await bucket.get('cyberdailylog/native/state-v1.json')).text(),rawText);
+   assert.deepEqual(await Promise.all(keys.map(async key=>await(await bucket.get(key)).text())),originals);
+   const fixedPage=await(await mf.dispatchFetch('https://native.invalid/',{headers:{accept:'text/html'}})).text();
+   assert.match(fixedPage,/Cierres verificados de los últimos 30 días naturales/);
+   assert.equal(calls.length,expectedCalls,'dashboard projection must never recollect');
+  }
+  if(!fail){assert.equal(data.analystBriefs.length,1);assert.equal(data.communitySignals.length,1);}
+  const csv=await mf.dispatchFetch('https://native.invalid/api/export?format=csv');assert.equal(csv.status,200);if(!fail)assert.match(await csv.text(),/CVE-2026-12345/);
+  assert.equal(calls.length,expectedCalls);
+ }finally{await mf.dispose();}
+});

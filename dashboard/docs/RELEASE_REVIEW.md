@@ -1,5 +1,7 @@
 # CyberDailyLog release review — 2026-09-05
 
+> Historical review. For current native operation and the 05:00 Madrid deadline, see [SITES_NATIVE.md](SITES_NATIVE.md).
+
 This release fixes concrete failure paths found during a review of the public dashboard and its daily collection pipeline.
 
 ## Data correctness and recovery

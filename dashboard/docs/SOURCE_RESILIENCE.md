@@ -1,5 +1,7 @@
 # Fuentes y estrategia de resiliencia
 
+> Historical compatibility architecture, not the current Sites-native path. See [SITES_NATIVE.md](SITES_NATIVE.md) for the current 05:00 Madrid policy and read-only public routes.
+
 Última revisión: 2026-08-07
 
 ## Orden de recuperación

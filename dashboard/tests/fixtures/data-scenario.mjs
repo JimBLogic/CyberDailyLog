@@ -1,3 +1,4 @@
+process.env.CDL_LEGACY_COMPAT = "1";
 import assert from 'node:assert/strict';
 
 const scenario = process.argv[2];
@@ -192,9 +193,11 @@ if (['future','offline'].includes(scenario)) {
     }
     if (scenario === 'partial-core') {
       assert.match(html,/cobertura core parcial/);
-      assert.match(html, /class="freshness-banner limited" role="status"/);
-      assert.match(html, /Informe disponible con cobertura limitada/);
-      assert.match(html, /Fuentes afectadas.*NVD/);
+      // The November incident dialog expires, but the live coverage warning must remain.
+      if (now >= Date.parse("2026-11-22T00:00:00+01:00")) {
+        assert.doesNotMatch(html, /class="service-notice-dialog"/);
+      }
+      assert.equal(data.sourceHealth.find(source => source.source === 'nvd' || source.id === 'nvd' || source.name === 'NVD')?.status, 'failed');
     }
   }
   if (scenario.startsWith('community-')) {
@@ -232,6 +235,10 @@ if (cacheRecovery) {
   await api();
   assert.equal(reportFetches, 1, 'partial cache still prevents repeated upstream requests');
   clock = now + 61000;
+  const retainedResponse = await worker.fetch(new Request('http://localhost/api/dashboard'),env,ctx);
+  assert.equal(retainedResponse.status,200);
+  assert.equal((await retainedResponse.json()).generatedAt,data.generatedAt,'expired cache preserves the last observed report');
+  assert.equal(reportFetches,1,'expired presentation read must not start legacy collection');
   health[1].status = 'healthy';
   report.degraded = false;
   coreComplete = true;

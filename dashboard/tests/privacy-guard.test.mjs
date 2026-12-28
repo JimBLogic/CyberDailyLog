@@ -10,6 +10,8 @@ const SOURCE_EXTENSIONS = new Set([".css", ".html", ".js", ".jsx", ".ts", ".tsx"
 
 const APPROVED_EXTERNAL_HOSTS = new Set([
   "api.first.org",
+  "hn.algolia.com",
+  "isc.sans.edu",
   "cdn.jsdelivr.net",
   "cyberdailylog.jimblogic.chatgpt.site",
   "github.com",
@@ -36,6 +38,8 @@ const APPROVED_EXTERNAL_HOSTS = new Set([
 
 const ESSENTIAL_SERVER_HOSTS = [
   "api.first.org",
+  "hn.algolia.com",
+  "isc.sans.edu",
   "cdn.jsdelivr.net",
   "raw.githubusercontent.com",
   "services.nvd.nist.gov",
@@ -193,11 +197,12 @@ test("local preferences are never sent to application APIs", async () => {
   );
   assert.match(
     dashboard,
-    /fetch\("\/api\/intelligence",\s*\{[^}]*credentials:\s*"omit"[^}]*referrerPolicy:\s*"no-referrer"/s,
+    /fetch\("\/api\/dashboard",\s*\{[^}]*credentials:\s*"omit"[^}]*referrerPolicy:\s*"no-referrer"/s,
   );
 
   for (const relativePath of [
     "app/api/intelligence/route.ts",
+    "app/api/dashboard/route.ts",
     "app/api/export/route.ts",
   ]) {
     const source = await readFile(path.join(ROOT, relativePath), "utf8");

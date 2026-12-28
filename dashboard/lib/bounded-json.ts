@@ -5,14 +5,14 @@ export class ResponseLimitError extends Error {
 }
 
 /** Count streamed bytes even when Content-Length is absent or inaccurate. */
-export async function readBoundedJson<T = unknown>(response: Response, maxBytes = MAX_SOURCE_JSON_BYTES): Promise<T> {
+export async function readBoundedText(response: Response, maxBytes = MAX_SOURCE_JSON_BYTES): Promise<string> {
   if (!Number.isSafeInteger(maxBytes) || maxBytes <= 0) throw new RangeError("Invalid JSON byte limit");
   const declared = Number(response.headers.get("content-length"));
   if (Number.isFinite(declared) && declared > maxBytes) {
     await response.body?.cancel().catch(() => {});
     throw new ResponseLimitError();
   }
-  if (!response.body) return JSON.parse("") as T;
+  if (!response.body) return "";
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
   // Small feeds reserve only 64 KiB; geometric growth stays bounded for large feeds.
@@ -39,5 +39,9 @@ export async function readBoundedJson<T = unknown>(response: Response, maxBytes 
   } finally {
     reader.releaseLock();
   }
-  return JSON.parse(decoder.decode(buffer.subarray(0, received))) as T;
+  return decoder.decode(buffer.subarray(0, received));
+}
+
+export async function readBoundedJson<T = unknown>(response: Response, maxBytes = MAX_SOURCE_JSON_BYTES): Promise<T> {
+  return JSON.parse(await readBoundedText(response, maxBytes)) as T;
 }

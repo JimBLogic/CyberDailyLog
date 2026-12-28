@@ -3,7 +3,12 @@
 import { ThemeToggle } from "./theme-toggle";
 import { availableSeverityOptions, resolveSeverityFilter } from "@/lib/severity-filters";
 import { deadlineLabel } from "@/lib/deadlines";
+import { sitesFreshness, sitesCollectedAt, verifiedNativeClose } from "@/lib/sites-freshness";
+import { coreSourcesComplete } from "@/lib/sites-daily";
+import { NativeEvidencePanel } from "./native-evidence-panel";
 import { OperationalStatus, CtiHistory } from "./operational-status";
+import { ServiceNoticeDialog } from "./service-notice-dialog";
+import { serviceNoticesActive } from "@/lib/service-notices";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
@@ -211,7 +216,7 @@ const COPY = {
     refreshing: "Refreshing…",
     refresh: "Refresh data",
     refreshFailed: "Live refresh failed; the verified snapshot remains visible.",
-    refreshed: "Published report checked.",
+    refreshed: "Dashboard state checked.",
     fallbackRetained:
       "The primary report is unavailable. A labelled backup remains visible.",
     primaryNavigation: "Primary navigation",
@@ -275,7 +280,7 @@ const COPY = {
     recoveryRun: "Recovery run",
     madridTime: "Europe/Madrid",
     scheduleWindow:
-      "Noon captures the previous afternoon and the current morning, so Europe does not receive a briefing that already feels one day late.",
+      "Sites targets 05:00 Madrid time, with verification and recovery at 06:00. The saved report records its actual publication time.",
     generatedOutputs: "Validated outputs",
     outputKinds: "MD · JSON · API · HEALTH · HISTORY",
     openWorkflow: "Inspect GitHub workflow",
@@ -442,7 +447,7 @@ const COPY = {
     refreshing: "Actualizando…",
     refresh: "Actualizar datos",
     refreshFailed: "Falló la actualización; se mantiene la copia verificada.",
-    refreshed: "Informe publicado comprobado.",
+    refreshed: "Estado del panel consultado.",
     fallbackRetained:
       "El informe principal no está disponible. Se mantiene un respaldo claramente etiquetado.",
     primaryNavigation: "Navegación principal",
@@ -506,7 +511,7 @@ const COPY = {
     recoveryRun: "Ejecución de recuperación",
     madridTime: "Europa/Madrid",
     scheduleWindow:
-      "El mediodía recoge la tarde anterior y la mañana actual, evitando que el informe llegue a Europa con sensación de ser del día anterior.",
+      "Sites tiene como objetivo las 05:00 de Madrid, con comprobación y recuperación a las 06:00. El informe guardado indica su hora real de publicación.",
     generatedOutputs: "Salidas validadas",
     outputKinds: "MD · JSON · API · SALUD · HISTÓRICO",
     openWorkflow: "Ver automatización en GitHub",
@@ -760,12 +765,14 @@ function deliveryLabel(
 ) {
   const labels = {
     en: {
+      "sites-native": "Sites · direct collection",
       "github-raw": "Repository report",
       "jsdelivr-cdn": "Repository CDN mirror",
       "official-apis": "NVD + CISA KEV + FIRST EPSS",
       "bundled-snapshot": "Verified bundled snapshot",
     },
     es: {
+      "sites-native": "Sites · recopilación directa",
       "github-raw": "Informe del repositorio",
       "jsdelivr-cdn": "Espejo CDN del repositorio",
       "official-apis": "NVD + CISA KEV + FIRST EPSS",
@@ -782,6 +789,15 @@ function pipelineLabel(
   return status === "operational"
     ? COPY[language].statusOperational
     : COPY[language].statusDegraded;
+}
+
+function nativeHealthLabel(data: DashboardData, language: Language) {
+  const es = language === "es";
+  if (data.nativeRuntime?.storage !== "persistent") return es ? "Persistencia no confirmada" : "Storage unconfirmed";
+  if (data.nativeRuntime?.lastAttemptOutcome === "busy") return es ? "Consulta en curso · último resultado conservado" : "Collection in progress · previous result retained";
+  if (!coreSourcesComplete(data.sourceHealth)) return es ? "Núcleo incompleto" : "Incomplete core";
+  if (data.pipelineStatus === "degraded") return es ? "Núcleo completo · fuentes opcionales degradadas" : "Core complete · optional sources degraded";
+  return es ? "Operativo · alcance nativo" : "Operational · native scope";
 }
 
 function localizedReason(value: string, language: Language) {
@@ -904,6 +920,7 @@ function Pipeline({
   dataMode: DashboardData["dataMode"];
 }) {
   const t = COPY[language];
+  if (dataMode === "sites-native") return null;
   const state =
     dataMode === "repository-snapshot"
       ? language === "es"
@@ -957,6 +974,7 @@ function DataDelivery({
   now: number | null;
 }) {
   const stale = isStaleSnapshot(data.generatedAt, now);
+  if (data.dataMode === "sites-native") return <SitesStatus data={data} language={language} now={now} compact />;
   const copy =
     language === "es"
       ? {
@@ -968,7 +986,7 @@ function DataDelivery({
           official: "Respaldo oficial activo",
           fallback: "Informe de respaldo verificado",
           stale: "El informe necesita actualizarse",
-          note: "Solicitud externa a las 12:00 y recuperación a las 13:00 si falta el informe. Los cron de GitHub quedan como respaldo a las 12:00, 12:17 y 13:30. El horario es Europe/Madrid; la puntualidad se comprueba con la publicación real. Actualizar el panel no lanza una recogida.",
+          note: "Actualización desde Sites a las 05:00 y recuperación a las 06:00 si falta el informe. El horario es Europe/Madrid; la puntualidad se comprueba con la publicación real.",
         }
       : {
           label: "Data status",
@@ -979,7 +997,7 @@ function DataDelivery({
           official: "Official backup active",
           fallback: "Verified backup report",
           stale: "The report needs an update",
-          note: "External request at 12:00, with recovery at 13:00 if the report is missing. GitHub cron remains a backup at 12:00, 12:17 and 13:30. All times use Europe/Madrid; timeliness is measured from actual publication. Refresh does not start collection.",
+          note: "Sites update at 05:00, with recovery at 06:00 if the report is missing. Times use Europe/Madrid; timeliness is measured from actual publication.",
         };
 
   return (
@@ -1033,6 +1051,23 @@ function FreshnessBanner({
   onRefresh: () => void;
 }) {
   const stale = isStaleSnapshot(data.generatedAt, now);
+  if (data.dataMode === "sites-native") {
+    const state = sitesFreshness(data, now ?? Date.parse(data.lastFetchAt));
+    const titles = language === "es" ? {
+      current: "Informe actualizado · Sites independiente", pending: "Falta confirmar el cierre de hoy",
+      stale: "Datos antiguos · actualización pendiente", failed: "Última actualización fallida · datos conservados",
+      unavailable: "Todavía no hay una recopilación válida",
+    } : {
+      current: "Updated report · Independent Sites", pending: "Today's daily close is still pending",
+      stale: "Old data · update pending", failed: "Last update failed · previous data retained",
+      unavailable: "No valid collection available yet",
+    };
+    return <aside className="freshness-banner limited" role="status"><span className="freshness-icon" aria-hidden="true">{state === "current" ? "i" : "!"}</span><div>
+      <strong>{titles[state]}</strong>
+      <p>{language === "es" ? "Última recopilación" : "Last collection"}: <time dateTime={data.generatedAt || undefined}>{sitesCollectedAt(data.generatedAt, language)}</time> · {language === "es" ? "hora de Madrid" : "Madrid time"}.</p>
+      <p>{language === "es" ? "CISA KEV, NVD, EPSS, SANS y comunidad se consultan desde Sites, sin GitHub Actions. Objetivo diario 05:00 y recuperación 06:00, hora de Madrid. Cobertura reducida: GHSA y CTI original siguen fuera del alcance." : "Sites collects CISA KEV, NVD, EPSS, SANS and community signals without GitHub Actions. Daily target 05:00 and recovery 06:00, Madrid time. Reduced coverage: GHSA and original CTI remain outside scope."}{data.nativeRuntime?.lastError ? ` ${data.nativeRuntime.lastError}` : ""}</p>
+    </div><button onClick={onRefresh} disabled={refreshing}>{refreshing ? COPY[language].refreshing : COPY[language].refresh}</button></aside>;
+  }
   const limited = data.coverageState !== "sufficient" || data.pipelineStatus !== "operational" || data.publicationReliability?.coreComplete === false;
   if (data.dataMode === "live" && !stale && !limited) return null;
   if (data.dataMode === "live" && !stale && limited) {
@@ -1205,6 +1240,10 @@ function PriorityCard({
   );
 }
 
+const nativeScopeSource=(source:SourceHealth)=>source.source!=="github_advisories";
+const excludedNativeSource=(source:SourceHealth)=>source.source==="github_advisories"&&source.error==="Not collected in the Sites-native phase";
+const outsideScopeLabel=(language:Language)=>language==="es"?"Fuera del alcance":"Out of scope";
+
 function MetricStrip({
   data,
   language,
@@ -1215,8 +1254,9 @@ function MetricStrip({
   now: number | null;
 }) {
   const t = COPY[language];
-  const core = data.sourceHealth.filter((source) => source.required);
-  const optional = data.sourceHealth.filter((source) => !source.required);
+  const measured=data.dataMode==="sites-native"?data.sourceHealth.filter(nativeScopeSource):data.sourceHealth;
+  const core = measured.filter((source) => source.required);
+  const optional = measured.filter((source) => !source.required);
   const coreHealthy = core.filter((source) =>
     hasRecentHealthyRun(source, now),
   ).length;
@@ -1296,7 +1336,7 @@ function SourceRail({
               </strong>
               <small>
                 <i className={`health-dot ${source.status}`} />
-                {source.status === "healthy"
+                {excludedNativeSource(source)?outsideScopeLabel(language):source.status === "healthy"
                   ? formatRelative(source.finishedAt, language, now)
                   : statusLabel(source.status, language)}
               </small>
@@ -1311,9 +1351,11 @@ function SourceRail({
 function HistoryChart({
   history,
   language,
+  native = false,
 }: {
   history: HistoryPoint[];
   language: Language;
+  native?: boolean;
 }) {
   const t = COPY[language];
   if (history.length < 2) {
@@ -1322,12 +1364,12 @@ function HistoryChart({
       language === "es"
         ? {
             title: "Histórico sin fabricar",
-            text: "El repositorio conserva el histórico diario, pero todavía no publica una serie de datos acotada para esta gráfica. Mostramos solo el punto actual en vez de inventar una tendencia.",
+            text: native ? "Sites muestra únicamente los cierres diarios contrastados con su archivo. Todavía no hay dos días confirmados para representar una tendencia." : "El repositorio conserva el histórico diario, pero todavía no publica una serie de datos acotada para esta gráfica. Mostramos solo el punto actual en vez de inventar una tendencia.",
             open: "Abrir archivo diario",
           }
         : {
             title: "History without guesswork",
-            text: "The repository preserves its daily archive, but it does not yet publish a bounded feed for this chart. Only the current point is shown instead of inventing a trend.",
+            text: native ? "Sites shows only daily closes verified against their archives. Two confirmed days are needed to display a trend." : "The repository preserves its daily archive, but it does not yet publish a bounded feed for this chart. Only the current point is shown instead of inventing a trend.",
             open: "Open daily archive",
           };
     return (
@@ -1345,7 +1387,7 @@ function HistoryChart({
           </div>
         ) : null}
         <a
-          href="https://github.com/JimBLogic/CyberDailyLog/tree/main/reports/archive"
+          href={native ? "/api/export?format=json" : "https://github.com/JimBLogic/CyberDailyLog/tree/main/reports/archive"}
           target="_blank"
           rel="noreferrer"
         >
@@ -1359,17 +1401,20 @@ function HistoryChart({
   const padX = 40;
   const padY = 30;
   const maximum = Math.max(...history.map((point) => point.assessed), 1);
+  const dayNumber = (date: string) => Date.parse(`${date}T12:00:00Z`) / 86_400_000;
+  const firstDay=dayNumber(history[0].date), lastDay=dayNumber(history[history.length-1].date);
+  const gap = (index:number) => native && index>0 && dayNumber(history[index].date)-dayNumber(history[index-1].date)>1;
   const x = (index: number) =>
-    padX + (index / Math.max(history.length - 1, 1)) * (width - padX * 2);
+    padX + (native ? (dayNumber(history[index].date)-firstDay)/Math.max(lastDay-firstDay,1) : index/Math.max(history.length-1,1)) * (width-padX*2);
   const y = (value: number) =>
     height - padY - (value / maximum) * (height - padY * 2);
   const assessedPath = history
-    .map((point, index) => `${index ? "L" : "M"} ${x(index)} ${y(point.assessed)}`)
+    .map((point, index) => `${index && !gap(index) ? "L" : "M"} ${x(index)} ${y(point.assessed)}`)
     .join(" ");
   const abovePath = history
     .map(
       (point, index) =>
-        `${index ? "L" : "M"} ${x(index)} ${y(point.aboveThreshold)}`,
+        `${index && !gap(index) ? "L" : "M"} ${x(index)} ${y(point.aboveThreshold)}`,
     )
     .join(" ");
   return (
@@ -1377,7 +1422,7 @@ function HistoryChart({
       <div className="panel-heading">
         <div>
           <span className="section-label">{t.historical}</span>
-          <p>{t.historicalText}</p>
+          <p>{native ? (language === "es" ? "Cierres verificados de los últimos 30 días naturales; los días sin archivo no se inventan ni se unen en la gráfica." : "Verified closes from the last 30 calendar days; days without archives are neither fabricated nor joined in the chart.") : t.historicalText}</p>
         </div>
         <div className="chart-legend">
           <span><i className="legend-blue" />{t.assessed}</span>
@@ -1440,7 +1485,7 @@ function HistoryChart({
         <div className="table-scroll" role="region" tabIndex={0} aria-label={language === "es" ? "Tabla del histórico diario" : "Daily history table"}>
           <table><caption>{language === "es" ? "Valores del histórico diario" : "Daily history values"}</caption>
             <thead><tr><th scope="col">{language === "es" ? "Fecha" : "Date"}</th><th scope="col">{t.assessed}</th><th scope="col">{t.above}</th><th scope="col">{t.status}</th></tr></thead>
-            <tbody>{history.map(point => <tr key={point.date}><th scope="row">{point.date}</th><td>{point.assessed}</td><td>{point.aboveThreshold}</td><td>{point.degraded ? (language === "es" ? "Degradado" : "Degraded") : (language === "es" ? "Operativo" : "Operational")}</td></tr>)}</tbody>
+            <tbody>{history.map(point => <tr key={point.date}><th scope="row">{point.date}</th><td>{point.assessed}</td><td>{point.aboveThreshold}</td><td>{point.degraded ? (native ? (language === "es" ? "Cierre válido · fuentes degradadas" : "Valid close · source degradation") : (language === "es" ? "Degradado" : "Degraded")) : (native ? (language === "es" ? "Cierre válido · operativo" : "Valid close · operational") : (language === "es" ? "Operativo" : "Operational"))}</td></tr>)}</tbody>
           </table>
         </div>
       </details>
@@ -1464,13 +1509,14 @@ function SignalDesk({
   language: Language;
 }) {
   const t = COPY[language];
+
   const collectedAnalysts =
     data.analystBriefs.length > 0
       ? data.analystBriefs
       : data.humanContext
         ? [data.humanContext]
         : [];
-  const analysts = [
+  const analysts = data.dataMode === "sites-native" ? collectedAnalysts : [
     {
       title: SALITY_RADAR[language].title,
       sourceName: "CrowdStrike · DOJ/FBI",
@@ -1639,12 +1685,12 @@ function InterviewProof({
         <span className="section-label">{t.dailyAutomation}</span>
         <div>
           <span>{t.primaryRun}</span>
-          <strong>12:00</strong>
+          <strong>05:00</strong>
           <small>{t.madridTime}</small>
         </div>
         <div>
           <span>{t.recoveryRun}</span>
-          <strong>12:17 · 13:00 · 13:30</strong>
+          <strong>06:00</strong>
           <small>{t.madridTime}</small>
         </div>
         <div>
@@ -1724,7 +1770,7 @@ function VulnerabilityList({
         <div>
           <span className="eyebrow">{t.eyebrow}</span>
           <h1>{t.allIntel}</h1>
-          <p>{t.intelIntro}</p>
+          <p>{data.dataMode === "sites-native" ? (language === "es" ? "Busca y clasifica hasta 160 avisos de la recopilación directa en Sites." : "Search and triage up to 160 advisories collected directly by Sites.") : t.intelIntro}</p>
         </div>
         <div className="export-actions">
           <a className="button secondary compact" aria-describedby="export-scope" href="/api/export?format=json">
@@ -1796,7 +1842,7 @@ function VulnerabilityList({
       </div>
       <div className="list-summary" role="status" aria-live="polite">
         <span>{t.showing} <strong>{items.length}</strong> / {data.vulnerabilities.length} {t.items}</span>
-        <span className="dataset-scope" id="severity-scope">{language === "es" ? "Severidades de esta selección; informe completo en GitHub." : "Severities in this selection; full report on GitHub."}</span>
+        <span className="dataset-scope" id="severity-scope">{language === "es" ? "Severidades de esta selección; exporta JSON para ver los datos." : "Severities in this selection; export JSON to inspect the data."}</span>
         {(query || severity !== "ALL" || attention || watchOnly) ? (
           <button type="button" className="reset-filters" onClick={() => { setQuery(""); setSeverity("ALL"); setAttention(false); setWatchOnly(false); searchRef.current?.focus(); }}>
             {language === "es" ? "Limpiar filtros" : "Clear filters"}
@@ -1860,10 +1906,11 @@ function SourcesView({
 }) {
   const t = COPY[language];
   const maxLatency = Math.max(...data.sourceHealth.map((source) => source.durationMs), 1);
-  const currentSources = data.sourceHealth.filter((source) =>
+  const measured=data.dataMode==="sites-native"?data.sourceHealth.filter(nativeScopeSource):data.sourceHealth;
+  const currentSources = measured.filter((source) =>
     hasRecentHealthyRun(source, now),
   );
-  const gapSources = data.sourceHealth.filter(
+  const gapSources = measured.filter(
     (source) => !hasRecentHealthyRun(source, now),
   );
   const currentCore = currentSources.filter((source) => source.required).length;
@@ -1877,24 +1924,24 @@ function SourcesView({
           <p>{t.sourceIntro}</p>
         </div>
         <div className={`pipeline-state ${data.pipelineStatus}`}>
-          <i /> {pipelineLabel(data.pipelineStatus, language)}
+          <i /> {data.dataMode === "sites-native" ? nativeHealthLabel(data, language) : pipelineLabel(data.pipelineStatus, language)}
         </div>
       </div>
       <div className="source-summary-grid">
         <div className="summary-tile">
           <span>{t.required}</span>
-          <strong>{data.sourceHealth.filter((source) => source.required).length}</strong>
+          <strong>{measured.filter((source) => source.required).length}</strong>
           <small>{currentCore} {currentCore === 1 ? t.healthySingle : t.healthy}</small>
         </div>
         <div className="summary-tile">
           <span>{t.optionalLabel}</span>
-          <strong>{data.sourceHealth.filter((source) => !source.required).length}</strong>
-          <small>{currentOptional} {currentOptional === 1 ? t.healthySingle : t.healthy}</small>
+          <strong>{measured.filter((source) => !source.required).length}</strong>
+          <small>{currentOptional} {currentOptional === 1 ? t.healthySingle : t.healthy}{data.dataMode==="sites-native"?(language==="es"?" · GHSA fuera del alcance":" · GHSA out of scope"):""}</small>
         </div>
         <div className="summary-tile">
           <span>{t.received}</span>
           <strong>{compactNumber(data.sourceHealth.reduce((sum, source) => sum + source.itemsReceived, 0), language)}</strong>
-          <small>{t.coverage}</small>
+          <small>{data.dataMode === "sites-native" ? (language === "es" ? "Registros de distintos tipos; no son CVE únicas" : "Different record types; not unique CVEs") : t.coverage}</small>
         </div>
         <div className="summary-tile">
           <span>{t.latency}</span>
@@ -1941,7 +1988,7 @@ function SourcesView({
             <p>
               {{ sufficient: t.sufficientCoverage, limited: t.limitedCoverage, insufficient: t.insufficientCoverage }[data.coverageState]}
             </p>
-            <small>{currentSources.length} / {data.sourceHealth.length} {language === "es" ? "fuentes al día" : "sources current"}</small>
+            <small>{currentSources.length} / {measured.length} {language === "es" ? "fuentes al día" : "sources current"}</small>
           </article>
           <article className={`coverage-status ${gapSources.length ? "gap" : "available"}`}>
             <span>{t.intelligenceGaps}</span>
@@ -1994,7 +2041,7 @@ function SourcesView({
                 <span>
                   <strong>{source.label}</strong>
                   <small>
-                    {source.required ? t.required : t.optionalLabel}
+                    {excludedNativeSource(source)?outsideScopeLabel(language):source.required ? t.required : t.optionalLabel}
                     {profile ? ` · ${provenanceLabel(profile.provenance, language)}` : ""}
                   </small>
                   {profile ? (
@@ -2005,15 +2052,15 @@ function SourcesView({
                 </span>
               </span>
               <span className={`status-pill ${source.status === "healthy" ? freshnessClass : source.status}`}>
-                <i /> {source.status === "healthy" ? sourceFreshnessLabel(source, language, now) : statusLabel(source.status, language)}
+                <i /> {excludedNativeSource(source)?outsideScopeLabel(language):source.status === "healthy" ? sourceFreshnessLabel(source, language, now) : statusLabel(source.status, language)}
               </span>
-              <strong><span className="sr-only">{t.received}: </span>{source.itemsReceived.toLocaleString()}</strong>
-              <strong><span className="sr-only">{t.accepted}: </span>{source.itemsAccepted.toLocaleString()}</strong>
+              <strong><span className="sr-only">{t.received}: </span>{excludedNativeSource(source)?"—":source.itemsReceived.toLocaleString()}</strong>
+              <strong><span className="sr-only">{t.accepted}: </span>{excludedNativeSource(source)?"—":source.itemsAccepted.toLocaleString()}</strong>
               <span className="latency-cell">
                 <span className="latency-track">
                   <i style={{ width: `${Math.max(3, (source.durationMs / maxLatency) * 100)}%` }} />
                 </span>
-                <strong><span className="sr-only">{t.latency}: </span>{source.durationMs}ms</strong>
+                <strong><span className="sr-only">{t.latency}: </span>{excludedNativeSource(source)?"—":`${source.durationMs}ms`}</strong>
               </span>
             </a>
           );
@@ -2026,11 +2073,14 @@ function SourcesView({
 function MethodologyView({
   data,
   language,
+  now,
 }: {
   data: DashboardData;
   language: Language;
+  now: number|null;
 }) {
   const t = COPY[language];
+  if (data.dataMode === "sites-native") return <SitesEngineering data={data} language={language} now={now} />;
   const phases = [
     [t.collection, t.collectionText, "01"],
     [t.normalization, t.normalizationText, "02"],
@@ -2144,7 +2194,7 @@ function EngineeringView({
           baseline: [
             ["Python", "3.12", "Runtime fijado"],
             ["Cobertura", "≥85 %", "El umbral no se rebaja"],
-            ["Automatización", "2 vías", "Solicitud externa 12:00 y 13:00 · cron de respaldo · Europe/Madrid"],
+            ["Automatización", "2 vías", "Sites 05:00 y recuperación 06:00 · Europe/Madrid"],
             ["Modo local", "Offline", "Fixtures sin secretos ni publicación"],
           ],
           mapTitle: "Mapa autorizado del repositorio",
@@ -2193,7 +2243,7 @@ function EngineeringView({
           baseline: [
             ["Python", "3.12", "Pinned runtime"],
             ["Coverage", "≥85%", "The threshold is not lowered"],
-            ["Automation", "2 routes", "External request at 12:00 and 13:00 · cron backup · Europe/Madrid"],
+            ["Automation", "2 routes", "Sites 05:00 and recovery 06:00 · Europe/Madrid"],
             ["Local mode", "Offline", "Fixtures, no secrets or publishing"],
           ],
           mapTitle: "Authoritative repository map",
@@ -2244,6 +2294,7 @@ function EngineeringView({
   const freshnessHours = generatedAt !== null && now !== null ? Math.max(0, (now - generatedAt) / 3_600_000) : null;
   const r = copy.reliability;
   const recovery = data.publicationReliability?.recovery;
+  if (data.dataMode === "sites-native") return <SitesEngineering data={data} language={language} now={now} />;
   const commands = `git clone https://github.com/JimBLogic/CyberDailyLog.git
 cd CyberDailyLog
 python -m venv .venv
@@ -2545,7 +2596,7 @@ function DetailDialog({
   );
 }
 
-export function Dashboard({ initialData }: { initialData: DashboardData }) {
+export function Dashboard({ initialData, renderedAt }: { initialData: DashboardData; renderedAt: number }) {
   const [data, setData] = useState(initialData);
   const [view, setView] = useState<View>("overview");
   const [language, setLanguage] = useState<Language>("es");
@@ -2553,7 +2604,9 @@ export function Dashboard({ initialData }: { initialData: DashboardData }) {
   const [watchlist, setWatchlist] = useState<Set<string>>(new Set());
   const [refreshing, setRefreshing] = useState(false);
   const [notice, setNotice] = useState("");
-  const [clock, setClock] = useState<number | null>(() => parseTimestamp(initialData.lastFetchAt));
+  const [serviceNoticesDismissed, setServiceNoticesDismissed] = useState(false);
+  const dismissServiceNotices = useCallback(() => setServiceNoticesDismissed(true), []);
+  const [clock, setClock] = useState<number | null>(renderedAt);
   const [refreshAttempt, setRefreshAttempt] = useState(0);
   const requestInFlight = useRef(false);
   const contentRef = useRef<HTMLElement>(null);
@@ -2627,11 +2680,11 @@ export function Dashboard({ initialData }: { initialData: DashboardData }) {
     setRefreshing(true);
     if (showNotice) setNotice("");
     try {
-      const response = await fetch("/api/intelligence", {
+      const response = await fetch("/api/dashboard", {
         cache: "no-store",
         credentials: "omit",
         referrerPolicy: "no-referrer",
-        signal: AbortSignal.timeout(30_000),
+        signal: AbortSignal.timeout(95_000),
       });
       if (!response.ok) throw new Error("refresh failed");
       const next = (await response.json()) as DashboardData;
@@ -2639,7 +2692,7 @@ export function Dashboard({ initialData }: { initialData: DashboardData }) {
           !Array.isArray(next.vulnerabilities) || !Array.isArray(next.sourceHealth) ||
           !Array.isArray(next.deliveryChain) || !Array.isArray(next.history) ||
           !Array.isArray(next.distribution) || !Array.isArray(next.scoreBands) ||
-          parseTimestamp(next.generatedAt) === null || parseTimestamp(next.nextRefreshAt) === null) {
+          (next.generatedAt !== "" && parseTimestamp(next.generatedAt) === null) || parseTimestamp(next.nextRefreshAt) === null) {
         throw new Error("Invalid dashboard response");
       }
       setData(next);
@@ -2772,14 +2825,6 @@ export function Dashboard({ initialData }: { initialData: DashboardData }) {
       <main id="main-content" ref={contentRef} tabIndex={-1}>
       {notice ? <div className="toast" role="status">{notice}</div> : null}
 
-      <FreshnessBanner
-        data={data}
-        language={language}
-        now={clock}
-        refreshing={refreshing}
-        onRefresh={() => void refreshData(true)}
-      />
-
       {view === "overview" ? (
         <div className="overview-view">
           <section className="hero-grid">
@@ -2818,9 +2863,9 @@ export function Dashboard({ initialData }: { initialData: DashboardData }) {
           <details className="operations-disclosure"><summary><span>{language === "es" ? "Estado y cobertura del informe" : "Report status and coverage"}</span><span>{language === "es" ? "Ver mediciones" : "View measurements"} +</span></summary><div className="operations-content"><Pipeline language={language} status={data.pipelineStatus} dataMode={data.dataMode} /><DataDelivery data={data} language={language} now={clock} /><OperationalStatus data={data} language={language} now={clock} /></div></details>
           <SourceRail sources={data.sourceHealth} language={language} now={clock} />
           <div className="below-fold-grid">
-            <HistoryChart
+            <HistoryChart native={data.dataMode === "sites-native"}
               history={
-                data.dataMode === "live" ? data.history : data.history.slice(-1)
+                data.dataMode === "live" || data.dataMode === "sites-native" ? data.history : data.history.slice(-1)
               }
               language={language}
             />
@@ -2830,7 +2875,7 @@ export function Dashboard({ initialData }: { initialData: DashboardData }) {
               <p>
                 {data.immediateAttentionCount
                   ? `${data.immediateAttentionCount} ${t.immediateCount}`
-                  : t.noImmediate}
+                  : data.dataMode === "sites-native" && data.coverageState === "insufficient" ? (language === "es" ? "Cobertura insuficiente para descartar señales de explotación." : "Insufficient coverage to rule out exploitation signals.") : t.noImmediate}
               </p>
               <button onClick={() => navigate("vulnerabilities")}>
                 {t.openBrief} <Icon name="arrow" size={17} />
@@ -2838,7 +2883,7 @@ export function Dashboard({ initialData }: { initialData: DashboardData }) {
             </aside>
           </div>
           <SignalDesk data={data} language={language} />
-          <InterviewProof data={data} language={language} />
+          {data.dataMode === "sites-native" ? <SitesStatus data={data} language={language} now={clock} /> : <InterviewProof data={data} language={language} />}
         </div>
       ) : null}
 
@@ -2853,18 +2898,19 @@ export function Dashboard({ initialData }: { initialData: DashboardData }) {
         />
       ) : null}
       {view === "sources" ? <SourcesView data={data} language={language} now={clock} /> : null}
-      {view === "methodology" ? <MethodologyView data={data} language={language} /> : null}
+      {view === "methodology" ? <MethodologyView data={data} language={language} now={clock} /> : null}
       {view === "engineering" ? <EngineeringView data={data} language={language} now={clock} /> : null}
       </main>
 
       <footer className="dashboard-footer">
         <div className="dashboard-footer-metrics">
-          <span>
-            {t.published}: {formatDate(data.generatedAt, language)} UTC
-          </span>
-          <span>
-            {t.fetched}: {formatDate(data.lastFetchAt, language)} UTC
-          </span>
+          {data.dataMode==="sites-native"?<>
+            <span>{language==="es"?"Recopilación":"Collection"}: {sitesCollectedAt(data.generatedAt,language)} (Madrid)</span>
+            <span>{language==="es"?"Cierre archivado":"Archived close"}: {verifiedNativeClose(data)?sitesCollectedAt(data.nativeDaily!.publishedAt!,language):"—"} (Madrid)</span>
+          </>:<>
+            <span>{t.published}: {formatDate(data.generatedAt, language)} UTC</span>
+            <span>{t.fetched}: {formatDate(data.lastFetchAt, language)} UTC</span>
+          </>}
         </div>
         <nav className="dashboard-footer-actions" aria-label={t.privacy}>
           <Link href="/privacidad">{t.privacy}</Link>
@@ -2876,6 +2922,19 @@ export function Dashboard({ initialData }: { initialData: DashboardData }) {
           </a>
         </nav>
       </footer>
+
+      {!serviceNoticesDismissed && serviceNoticesActive(data, clock) ? (
+        <ServiceNoticeDialog language={language} onClose={dismissServiceNotices}>
+          <section className="service-notice-history" aria-labelledby="service-incident-title">
+            <h3 id="service-incident-title">{language === "es" ? "Incidencias de actualización del 5 al 16 de noviembre" : "Update issues from November 5 to 16"}</h3>
+            <p>{language === "es"
+              ? "Las actualizaciones sufrieron incidencias durante ese periodo (11 días entre ambas fechas). GitHub Actions bloqueó ejecuciones por un problema de facturación de la cuenta. La recopilación completa en Sites se verificó el 16 de noviembre; durante el periodo afectado la web pudo seguir mostrando informes anteriores."
+              : "Updates experienced issues during this period (11 days between the two dates). GitHub Actions blocked runs because of an account billing issue. A complete collection in Sites was verified on November 16; the website may have continued displaying older reports during the affected period."}</p>
+            <a href="https://github.com/JimBLogic/CyberDailyLog/actions/runs/42015347526" target="_blank" rel="noopener noreferrer">{language === "es" ? "Ver registro de la incidencia ↗" : "View incident record ↗"}</a>
+          </section>
+          <FreshnessBanner data={data} language={language} now={clock} refreshing={refreshing} onRefresh={() => void refreshData(true)} />
+        </ServiceNoticeDialog>
+      ) : null}
 
       {selected ? (
         <DetailDialog
@@ -2889,4 +2948,51 @@ export function Dashboard({ initialData }: { initialData: DashboardData }) {
       </div>
     </>
   );
+}
+
+function SitesStatus({data, language, now, compact=false}: {data: DashboardData; language: Language; now?:number|null; compact?:boolean}) {
+  const es = language === "es";
+  return <section className="delivery-card" role="status">
+    <span className="section-label">{es ? "Recopilación en Sites · sin GitHub Actions" : "Sites collection · no GitHub Actions"}</span>
+    <h2>{es ? "Fuentes oficiales consultadas desde esta web" : "Official sources collected by this website"}</h2>
+    <p>{es ? "CISA KEV y NVD paginado, con EPSS para hasta 160 candidatos. SANS ISC y Hacker News aportan contexto etiquetado. El cierre diario de esta etapa exige CISA y NVD completos; no incluye GHSA ni el modelo CTI original." : "CISA KEV and paginated NVD, with EPSS for up to 160 candidates. SANS ISC and Hacker News provide labelled context. A daily close in this phase requires complete CISA and NVD; GHSA and the original CTI model are excluded."}</p>
+    <div className="delivery-grid">
+      <div><span>{es ? "Datos recopilados" : "Collected at"}</span><strong>{sitesCollectedAt(data.generatedAt, language)}</strong><small>{es ? "hora de Madrid" : "Madrid time"}</small></div>
+      <div><span>{es ? "Conservación" : "Storage"}</span><strong>{data.nativeRuntime?.storage === "persistent" ? "Sites" : (es ? "No disponible" : "Unavailable")}</strong></div>
+      <div><span>{es ? "Salud operativa" : "Operational health"}</span><strong>{nativeHealthLabel(data,language)}</strong><small>{es ? "Cobertura limitada por el alcance nativo (sin GHSA ni CTI Python)." : "Coverage limited by native scope (no GHSA or Python CTI)."}</small></div>
+      <div><span>{es ? "Último intento" : "Last attempt"}</span><strong>{data.nativeRuntime?.lastAttemptOutcome ?? "—"}</strong><small>{data.nativeRuntime?.lastAttemptAt ? sitesCollectedAt(data.nativeRuntime.lastAttemptAt, language) : "—"}</small></div>
+    </div>
+    <p>{es ? "Objetivo diario: 05:00 de Madrid, con comprobación y recuperación a las 06:00. La caché vence a las 05:00 aunque hubiera una consulta reciente. Solo un archivo guardado y leído de nuevo acredita el cierre; la ejecución automática se comprueba en el historial de la tarea." : "Daily target: 05:00 Madrid time, with verification and recovery at 06:00. The cache expires at 05:00 even after a recent request. Only a stored and read-back archive proves a close; unattended execution is verified in task history."}</p>
+    <NativeDailyPanel data={data} language={language} />
+    {compact?<a className="button compact" href="#native-evidence">{es?"Ver fiabilidad y muestra":"View reliability and sample"}</a>:<NativeEvidencePanel data={data} language={language} now={now} />}
+    {data.nativeRuntime?.historyReadComplete===false?<p role="status">{es ? "Comprobación del histórico incompleta: se muestran solo los cierres que se han podido verificar." : "History verification incomplete: showing only independently verified closes."}</p>:null}
+    {data.nativeRuntime?.lastError ? <p>{data.nativeRuntime.lastError}</p> : null}
+    <a className="button compact" href="/api/export?format=json">{es ? "Exportar informe" : "Export report"}</a>
+  </section>;
+}
+
+function SitesEngineering({data, language, now}: {data: DashboardData; language: Language; now:number|null}) {
+  const es = language === "es";
+  return <section className="view-section engineering-view"><div className="view-heading"><div>
+    <span className="eyebrow">Sites runtime</span><h1>{es ? "Ejecución independiente de GitHub" : "Execution independent of GitHub"}</h1>
+    <p>{es ? "El Worker de Sites consulta las fuentes oficiales y conserva la última recopilación en almacenamiento persistente de Sites. No necesita Actions, token GitHub ni un despliegue por informe." : "The Sites Worker queries official sources and retains the latest collection in persistent Sites storage. It requires no Actions, GitHub token or per-report deployment."}</p>
+    </div></div><SitesStatus data={data} language={language} now={now} />
+    <article className="paper-panel"><h2>{es ? "Límites y evidencia" : "Limits and evidence"}</h2><p>{es ? "La puntuación es la heurística del recopilador oficial; no es el modelo CTI stateful de Python. La telemetría y el SLO históricos de GitHub no se mezclan con esta etapa. La telemetría diaria de Sites tiene su propio contrato y archivo. GHSA y el CTI original siguen fuera del alcance; una solicitud HTTP no se atribuye automáticamente al programador." : "Scores use the official collector heuristic, not the stateful Python CTI model. Historical GitHub telemetry and SLO are not mixed into this phase. Sites daily telemetry has its own contract and archive. GHSA and original CTI remain outside this scope; an HTTP request is not automatically attributed to the scheduler."}</p>
+    <p>run_id: {data.nativeRuntime?.runId ?? "—"}</p><a href="/api/dashboard">JSON API</a></article></section>;
+}
+
+function NativeDailyPanel({data,language}:{data:DashboardData;language:Language}) {
+ const es=language==='es',daily=data.nativeDaily;
+ if(!daily)return <p>{es?'Todavía no hay evidencia del nuevo contrato diario.':'No evidence of the new daily contract yet.'}</p>;
+ const confirmed=verifiedNativeClose(data);
+ const late=confirmed&&daily.publishedAt&&Date.parse(daily.publishedAt)>Date.parse(daily.deadlineAt);
+ return <div className="reliability-panel"><h3>{es?'Cierre diario en Sites':'Sites daily close'}</h3>
+ <p><strong>{confirmed?(es?'Archivo confirmado':'Archive confirmed'):(es?'Cierre pendiente':'Close pending')}</strong> · {daily.date} · {confirmed&&daily.publishedAt?sitesCollectedAt(daily.publishedAt,language):'—'} {confirmed?(late?(es?'· Fuera del plazo diario':'· After the daily deadline'):(es?'· Dentro del plazo diario':'· Within the daily deadline')):''}</p>
+ <p>{es?'Objetivo de esta edición':'Edition target'}: {sitesCollectedAt(daily.scheduledFor,language)} · {es?'Límite':'Deadline'}: {sitesCollectedAt(daily.deadlineAt,language)} ({es?'hora de Madrid':'Madrid time'})</p>
+ <p>{es?'Núcleo medido: CISA y NVD completos. No equivale al SLO histórico de GitHub.':'Measured core: complete CISA and NVD. This is separate from the historical GitHub SLO.'}</p>
+ {confirmed&&Date.parse(data.generatedAt)<Date.parse(daily.scheduledFor)?<p>{es?"El archivo de ese día está confirmado, pero la muestra visible conserva una recopilación anterior.":"That day’s archive is confirmed, but the visible sample retains an earlier collection."}</p>:null}
+ {confirmed?<a href={`/api/daily?date=${daily.date}`} target="_blank" rel="noreferrer">{es?'Abrir archivo diario verificado':'Open verified daily archive'} ↗</a>:null}
+ <details className="recovery-details"><summary>{es?'Intentos y recuperación observados':'Observed attempts and recovery'}</summary>
+ <p>{es?'Solicitud HTTP; el disparador automático no se infiere de la fecha.':'HTTP request; an automatic trigger is not inferred from the timestamp.'} {daily.recoverySeconds==null?(es?'Sin recuperación acreditada.':'No evidenced recovery.'):`${daily.recoverySeconds.toFixed(1)} s`}</p>
+ <div className="table-scroll" role="region" tabIndex={0} aria-label={es?'Intentos diarios en Sites':'Sites daily attempts'}><table><caption>{daily.publicationId??daily.date}</caption><thead><tr>{['run_id','trigger','started_at','finished_at','outcome','recovered_from','publication_id'].map(x=><th key={x} scope="col">{x}</th>)}</tr></thead><tbody>{daily.attempts.map(row=><tr key={row.run_id}><th scope="row">{row.run_id}</th><td>{row.trigger}</td><td>{row.started_at}</td><td>{row.finished_at}</td><td>{row.outcome}</td><td>{row.recovered_from??'—'}</td><td>{row.publication_id??'—'}</td></tr>)}</tbody></table></div></details></div>;
 }
