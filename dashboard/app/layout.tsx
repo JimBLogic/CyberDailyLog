@@ -4,6 +4,7 @@ import "@fontsource/archivo-black/400.css";
 import "@fontsource-variable/inter";
 import "@fontsource-variable/source-serif-4";
 import "./globals.css";
+import "./native-history.css";
 
 const siteUrl = "https://cyberdailylog.jimblogic.chatgpt.site";
 

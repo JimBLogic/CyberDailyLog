@@ -1,0 +1,35 @@
+.native-history {
+  min-width: 0;
+  padding: clamp(1rem, 2vw, 1.5rem);
+  font-variant-numeric: tabular-nums;
+}
+.native-history h2 { font-size: 1.25rem; font-weight: 750; line-height: 1.25; }
+.native-history p { margin: .6rem 0 0; color: var(--body-muted); font-size: 1rem; line-height: 1.5; }
+.native-history a { color: var(--blue); text-decoration: underline; text-underline-offset: .2em; }
+.native-history-latest { display: flex; flex-wrap: wrap; gap: .35rem 1rem; justify-content: space-between; align-items: baseline; margin-top: 1rem; }
+.native-history-latest strong { font-size: 1.25rem; }
+.native-history-plot {
+  position: relative;
+  height: clamp(9rem, 20vw, 13rem);
+  margin: 1.5rem 1.5rem 2.75rem 2.5rem;
+  font-size: .875rem;
+  color: var(--body-muted);
+}
+.native-history-plot > span {
+  position: absolute;
+  width: 100%;
+  border-top: 1px dashed var(--rule-dark);
+  line-height: 0;
+  text-indent: -2.35rem;
+}
+.native-history-plot svg { position: relative; overflow: visible; stroke: var(--red); stroke-width: 2; fill: var(--paper-light); }
+.native-history-dates { position: absolute; top: calc(100% + .75rem); width: 100%; }
+.native-history-dates span { position: absolute; transform: translateX(-50%); }
+.native-history-dates span:first-child { left: 0; }
+.native-history-dates span:last-child { left: 100%; }
+.native-history p.native-history-key { font-size: .875rem; }
+.native-history-key::before { content: ""; display: inline-block; vertical-align: middle; width: 1.25rem; margin-right: .5rem; border-top: 3px solid var(--red); }
+.native-history .history-data table { table-layout: fixed; overflow-wrap: anywhere; }
+.native-history .history-data th, .native-history .history-data td { padding: .6rem .15rem; text-align: right; }
+.native-history .history-data th:first-child { width: 42%; text-align: left; }
+.native-history tbody span { display: block; color: var(--body-muted); font-weight: 400; }

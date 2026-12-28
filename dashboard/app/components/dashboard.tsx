@@ -1,10 +1,13 @@
 "use client";
 
+import Image from "next/image";
 import { ThemeToggle } from "./theme-toggle";
 import { availableSeverityOptions, resolveSeverityFilter } from "@/lib/severity-filters";
 import { deadlineLabel } from "@/lib/deadlines";
 import { sitesFreshness, sitesCollectedAt, verifiedNativeClose } from "@/lib/sites-freshness";
 import { coreSourcesComplete } from "@/lib/sites-daily";
+import { NativeHistory } from "./native-history";
+import { ChangeLog, sameEdition, share, inQueue, kevAvailable, percent, TriageQueues, type Queue } from "./native-triage";
 import { NativeMethodology } from "./native-methodology";
 import { NativeEvidencePanel } from "./native-evidence-panel";
 import { OperationalStatus, CtiHistory } from "./operational-status";
@@ -652,11 +655,6 @@ function isStaleSnapshot(value: string, now: number | null) {
   return generatedAt === null || (now !== null && now - generatedAt > 36 * 3_600_000);
 }
 
-function percent(value: number | null) {
-  if (value === null) return "—";
-  return `${(value * 100).toFixed(value < 0.01 ? 2 : 1)}%`;
-}
-
 function compactNumber(value: number, language: Language = "en") {
   if (value < 1_000) return String(value);
 
@@ -715,19 +713,19 @@ function provenanceLabel(provenance: SourceProvenance, language: Language) {
 
 type SourceFreshness = "fresh" | "aging" | "stale" | "critical" | "unknown";
 
-function sourceFreshness(source: SourceHealth, now: number | null): SourceFreshness {
+function sourceFreshness(source: SourceHealth, now: number | null, daily=false): SourceFreshness {
   const finishedAt = parseTimestamp(source.finishedAt);
   if (finishedAt === null || now === null) return finishedAt === null ? "unknown" : "fresh";
   const age = Math.max(0, now - finishedAt);
-  const cadence = sourceExpectedIntervalMs(source.source);
+  const cadence = sourceExpectedIntervalMs(source.source, daily);
   if (age <= cadence * 1.25) return "fresh";
   if (age <= cadence * 2) return "aging";
   if (age <= cadence * 4) return "stale";
   return "critical";
 }
 
-function hasRecentHealthyRun(source: SourceHealth, now: number | null) {
-  const freshness = sourceFreshness(source, now);
+function hasRecentHealthyRun(source: SourceHealth, now: number | null, daily=false) {
+  const freshness = sourceFreshness(source, now, daily);
   return source.status === "healthy" && ["fresh", "aging"].includes(freshness);
 }
 
@@ -735,6 +733,7 @@ function sourceFreshnessLabel(
   source: SourceHealth,
   language: Language,
   now: number | null,
+  daily=false,
 ) {
   const t = COPY[language];
   return {
@@ -743,7 +742,7 @@ function sourceFreshnessLabel(
     stale: t.staleSource,
     critical: t.criticalSource,
     unknown: t.unavailableSource,
-  }[sourceFreshness(source, now)];
+  }[sourceFreshness(source, now,daily)];
 }
 
 function deliveryStatusLabel(
@@ -1055,18 +1054,18 @@ function FreshnessBanner({
   if (data.dataMode === "sites-native") {
     const state = sitesFreshness(data, now ?? Date.parse(data.lastFetchAt));
     const titles = language === "es" ? {
-      current: "Informe actualizado · Sites independiente", pending: "Falta confirmar el cierre de hoy",
+      current: "Informe disponible con fuentes degradadas", pending: "Falta confirmar el cierre de hoy",
       stale: "Datos antiguos · actualización pendiente", failed: "Última actualización fallida · datos conservados",
       unavailable: "Todavía no hay una recopilación válida",
     } : {
-      current: "Updated report · Independent Sites", pending: "Today's daily close is still pending",
+      current: "Report available with degraded sources", pending: "Today's daily close is still pending",
       stale: "Old data · update pending", failed: "Last update failed · previous data retained",
       unavailable: "No valid collection available yet",
     };
     return <aside className="freshness-banner limited" role="status"><span className="freshness-icon" aria-hidden="true">{state === "current" ? "i" : "!"}</span><div>
       <strong>{titles[state]}</strong>
       <p>{language === "es" ? "Última recopilación" : "Last collection"}: <time dateTime={data.generatedAt || undefined}>{sitesCollectedAt(data.generatedAt, language)}</time> · {language === "es" ? "hora de Madrid" : "Madrid time"}.</p>
-      <p>{language === "es" ? "CISA KEV, NVD, EPSS, SANS y comunidad se consultan desde Sites, sin GitHub Actions. Objetivo diario 05:00 y recuperación 06:00, hora de Madrid. Cobertura reducida: GHSA y CTI original siguen fuera del alcance." : "Sites collects CISA KEV, NVD, EPSS, SANS and community signals without GitHub Actions. Daily target 05:00 and recovery 06:00, Madrid time. Reduced coverage: GHSA and original CTI remain outside scope."}{data.nativeRuntime?.lastError ? ` ${data.nativeRuntime.lastError}` : ""}</p>
+      <p>{language === "es" ? "CISA KEV, NVD, EPSS, SANS y comunidad se consultan desde Sites, sin GitHub Actions. Objetivo diario 05:00 y recuperación 06:00, hora de Madrid. Cobertura reducida: GHSA y CTI original siguen fuera del alcance." : "Sites collects CISA KEV, NVD, EPSS, SANS and community signals without GitHub Actions. Daily target 05:00 and recovery 06:00, Madrid time. Reduced coverage: GHSA and original CTI remain outside scope."}{data.nativeRuntime?.lastError ? (language==="es"? ` ${data.nativeRuntime.lastError}` : " Check source health and the latest attempt.") : ""}</p>
     </div><button onClick={onRefresh} disabled={refreshing}>{refreshing ? COPY[language].refreshing : COPY[language].refresh}</button></aside>;
   }
   const limited = data.coverageState !== "sufficient" || data.pipelineStatus !== "operational" || data.publicationReliability?.coreComplete === false;
@@ -1139,14 +1138,14 @@ function RiskDistribution({
   language: Language;
 }) {
   const t = COPY[language];
-  const maximum = Math.max(...data.distribution.map((item) => item.count), 1);
+
   const total = data.distribution.reduce((sum, item) => sum + item.count, 0);
   return (
     <section className="paper-panel risk-panel" aria-labelledby="risk-title">
       <div className="panel-heading">
         <div>
           <span className="section-label" id="risk-title">
-            {t.riskDistribution}
+            {data.dataMode === "sites-native" ? (language==="es" ? "Severidad CVSS" : "CVSS severity") : t.riskDistribution}
           </span>
           <span className="heading-stat">
             <strong>{data.assessed}</strong> {t.assessed}
@@ -1167,7 +1166,7 @@ function RiskDistribution({
               <span
                 className="risk-fill"
                 style={{
-                  width: `${Math.max(2, (item.count / maximum) * 100)}%`,
+                  width: `${share(item.count,total)}%`,
                   background: `var(--chart-${item.key.toLowerCase()}, ${item.color})`,
                 }}
               />
@@ -1183,13 +1182,19 @@ function RiskDistribution({
   );
 }
 
+function recordDate(item: Vulnerability, language:Language, short=false) {
+  return item.sourceName==="CISA KEV JSON" ? (language==="es"?"Alta KEV · ":"KEV added · ")+(item.kevDateAdded ?? "—") : formatDate(item.publishedAt,language,short);
+}
+
 function PriorityCard({
+  checked,
   item,
   language,
   onOpen,
 }: {
   item: Vulnerability;
   language: Language;
+  checked: boolean;
   onOpen: () => void;
 }) {
   const t = COPY[language];
@@ -1203,7 +1208,7 @@ function PriorityCard({
         <span>{item.id}</span>
       </button>
       <div className="priority-score-row">
-        <strong>{item.priorityScore.toFixed(1)}</strong>
+        <strong>{item.priorityScore.toFixed(1)}<small>/10</small></strong>
         <div>
           <span>{severityLabel(item.severity, language)}</span>
           <h2>{item.title}</h2>
@@ -1216,15 +1221,15 @@ function PriorityCard({
         </span>
         <span>
           <i>⌁</i>
-          {item.cisaKev ? "CISA KEV" : t.notKev}
+          {item.cisaKev ? "CISA KEV" : checked ? t.notKev : "KEV —"}
         </span>
         <span>
           <i>◎</i>
-          {item.knownExploited ? t.exploited : t.noConfirmed}
+          {item.knownExploited ? t.exploited : checked ? t.noConfirmed : (language==="es"?"Sin verificar":"Unverified")}
         </span>
         <span>
           <i>□</i>
-          {formatDate(item.publishedAt, language, true)}
+          {recordDate(item, language, true)}
         </span>
       </div>
       <p>{deadlineLabel(item.cisaDueDate, language)}{item.triageRequired ? (language === "es" ? " · Triaje forense requerido" : " · Forensics triage required") : ""}</p>
@@ -1259,10 +1264,10 @@ function MetricStrip({
   const core = measured.filter((source) => source.required);
   const optional = measured.filter((source) => !source.required);
   const coreHealthy = core.filter((source) =>
-    hasRecentHealthyRun(source, now),
+    hasRecentHealthyRun(source, now,data.dataMode==="sites-native"),
   ).length;
   const optionalHealthy = optional.filter((source) =>
-    hasRecentHealthyRun(source, now),
+    hasRecentHealthyRun(source, now,data.dataMode==="sites-native"),
   ).length;
   return (
     <section className="metric-strip" aria-label={t.runSummary}>
@@ -1712,7 +1717,20 @@ function InterviewProof({
   );
 }
 
+function useTriageFilters() {
+  const [query, setQuery] = useState("");
+  const [severity, setSeverity] = useState<Severity | "ALL">("ALL");
+  const [queue, setQueue] = useState<Queue>("all");
+  const [watchOnly, setWatchOnly] = useState(false);
+  const [sort, setSort] = useState<"priority" | "newest" | "cvss">("priority");
+  function reset(next: Queue = "all") {
+    setQuery(""); setSeverity("ALL"); setQueue(next); setWatchOnly(false); setSort("priority");
+  }
+  return {query, setQuery, severity, setSeverity, queue, setQueue, watchOnly, setWatchOnly, sort, setSort, reset};
+}
+
 function VulnerabilityList({
+  filters,
   data,
   language,
   watchlist,
@@ -1723,28 +1741,26 @@ function VulnerabilityList({
   language: Language;
   watchlist: Set<string>;
   onWatchlist: (id: string) => void;
+  filters: ReturnType<typeof useTriageFilters>;
   onOpen: (item: Vulnerability) => void;
 }) {
   const t = COPY[language];
-  const [query, setQuery] = useState("");
+  const {query,setQuery,severity,setSeverity,queue,setQueue,watchOnly,setWatchOnly,sort,setSort,reset}=filters;
+  const attention=queue==="attention", checked=kevAvailable(data);
   const searchRef = useRef<HTMLInputElement>(null);
   const watchFilterRef = useRef<HTMLButtonElement>(null);
-  const [severity, setSeverity] = useState<Severity | "ALL">("ALL");
-  const [attention, setAttention] = useState(false);
-  const [watchOnly, setWatchOnly] = useState(false);
-  const [sort, setSort] = useState<"priority" | "newest" | "cvss">("priority");
   const severityOptions = useMemo(() => availableSeverityOptions(data.vulnerabilities), [data.vulnerabilities]);
   const activeSeverity = resolveSeverityFilter(severity, severityOptions);
   useEffect(() => {
     if (activeSeverity === severity) return;
     const frame = window.requestAnimationFrame(() => setSeverity("ALL"));
     return () => window.cancelAnimationFrame(frame);
-  }, [activeSeverity, severity]);
+  }, [activeSeverity, severity, setSeverity]);
   const items = useMemo(() => {
     const needle = query.trim().toLowerCase();
     return data.vulnerabilities
       .filter((item) => activeSeverity === "ALL" || item.severity === activeSeverity)
-      .filter((item) => !attention || attentionItem(item))
+      .filter((item) => inQueue(item,queue,checked))
       .filter((item) => !watchOnly || watchlist.has(item.id))
       .filter(
         (item) =>
@@ -1763,7 +1779,7 @@ function VulnerabilityList({
         }
         return b.priorityScore - a.priorityScore;
       });
-  }, [activeSeverity, attention, data.vulnerabilities, query, sort, watchOnly, watchlist]);
+  }, [activeSeverity, queue, checked, data.vulnerabilities, query, sort, watchOnly, watchlist]);
 
   return (
     <section className="view-section">
@@ -1815,11 +1831,17 @@ function VulnerabilityList({
         </label>
         <button
           className={`filter-toggle ${attention ? "active" : ""}`}
-          onClick={() => setAttention((value) => !value)}
+          onClick={() => setQueue(attention ? "all" : "attention")}
+          disabled={!checked && !attention && !data.immediateAttentionCount}
           aria-pressed={attention}
         >
           <Icon name="filter" size={17} /> {t.attentionOnly}
         </button>
+        {data.dataMode==="sites-native" && <button type="button" className={`filter-toggle ${queue==="critical" ? "active" : ""}`}
+          aria-pressed={queue==="critical"} disabled={!checked && queue!=="critical"}
+          onClick={()=>setQueue(queue==="critical"?"all":"critical")}>
+          {language==="es"?"Críticas fuera de KEV":"Critical outside KEV"}
+        </button>}
         <button
           ref={watchFilterRef}
           className={`filter-toggle ${watchOnly ? "active" : ""}`}
@@ -1844,8 +1866,8 @@ function VulnerabilityList({
       <div className="list-summary" role="status" aria-live="polite">
         <span>{t.showing} <strong>{items.length}</strong> / {data.vulnerabilities.length} {t.items}</span>
         <span className="dataset-scope" id="severity-scope">{language === "es" ? "Severidades de esta selección; exporta JSON para ver los datos." : "Severities in this selection; export JSON to inspect the data."}</span>
-        {(query || severity !== "ALL" || attention || watchOnly) ? (
-          <button type="button" className="reset-filters" onClick={() => { setQuery(""); setSeverity("ALL"); setAttention(false); setWatchOnly(false); searchRef.current?.focus(); }}>
+        {(query || severity !== "ALL" || queue !== "all" || watchOnly) ? (
+          <button type="button" className="reset-filters" onClick={() => { reset(); searchRef.current?.focus(); }}>
             {language === "es" ? "Limpiar filtros" : "Clear filters"}
           </button>
         ) : null}
@@ -1877,7 +1899,7 @@ function VulnerabilityList({
                 <i />
                 {item.sourceName}
                 <i />
-                {formatDate(item.publishedAt, language, true)}
+                {recordDate(item, language, true)}
               </span>
             </button>
             <div className="vulnerability-flags">
@@ -1886,11 +1908,13 @@ function VulnerabilityList({
               {item.cisaKev ? <span className="flag critical">KEV{item.kevDateAdded ? ` · ${item.kevDateAdded}` : ""}</span> : null}
               {item.knownExploited ? <span className="flag critical">{t.exploited}</span> : null}
               {item.knownRansomwareUse ? <span className="flag critical">{t.ransomware}</span> : null}
-              {!attentionItem(item) ? <span className="flag neutral">{t.noConfirmed}</span> : null}
+              {!attentionItem(item) ? <span className="flag neutral">{checked ? t.noConfirmed : (language==="es"?"KEV sin verificar":"KEV unverified")}</span> : null}
             </div>
           </article>
         ))}
-        {!items.length ? <div className="empty-state">{t.empty}</div> : null}
+        {!items.length ? <div className="empty-state">{!data.generatedAt ? (language==="es"?"Muestra no disponible":"Sample unavailable") :
+          queue==="critical" && !checked ? (language==="es"?"Falta verificar KEV":"KEV unverified") :
+          !data.vulnerabilities.length ? (language==="es"?"Muestra vacía":"Empty sample") : t.empty}</div> : null}
       </div>
     </section>
   );
@@ -1909,10 +1933,10 @@ function SourcesView({
   const maxLatency = Math.max(...data.sourceHealth.map((source) => source.durationMs), 1);
   const measured=data.dataMode==="sites-native"?data.sourceHealth.filter(nativeScopeSource):data.sourceHealth;
   const currentSources = measured.filter((source) =>
-    hasRecentHealthyRun(source, now),
+    hasRecentHealthyRun(source, now,data.dataMode==="sites-native"),
   );
   const gapSources = measured.filter(
-    (source) => !hasRecentHealthyRun(source, now),
+    (source) => !hasRecentHealthyRun(source, now,data.dataMode==="sites-native"),
   );
   const currentCore = currentSources.filter((source) => source.required).length;
   const currentOptional = currentSources.filter((source) => !source.required).length;
@@ -1922,7 +1946,7 @@ function SourcesView({
         <div>
           <span className="eyebrow">{t.sourceHealth}</span>
           <h1>{t.sourceOperations}</h1>
-          <p>{t.sourceIntro}</p>
+          <p>{data.dataMode==="sites-native" ? (language==="es"?"NVD y KEV sostienen el cierre. EPSS aporta una estimación. SANS ISC y Hacker News son contexto.":"NVD and KEV underpin the close. EPSS adds an estimate. SANS ISC and Hacker News provide context.") : t.sourceIntro}</p>
         </div>
         <div className={`pipeline-state ${data.pipelineStatus}`}>
           <i /> {data.dataMode === "sites-native" ? nativeHealthLabel(data, language) : pipelineLabel(data.pipelineStatus, language)}
@@ -1953,13 +1977,13 @@ function SourcesView({
       <section className="resilience-panel" aria-labelledby="resilience-title">
         <div className="resilience-heading">
           <span className="section-label" id="resilience-title">{t.resiliencePath}</span>
-          <p>{t.resilienceText}</p>
+          <p>{data.dataMode==="sites-native" ? (language==="es"?"El panel lee el informe guardado en Sites. Visitarlo no inicia una recopilación.":"The dashboard reads a saved Sites report. Visits do not start collection.") : t.resilienceText}</p>
         </div>
         <ol className="delivery-chain">
           {data.deliveryChain.map((attempt, index) => (
             <li className={attempt.status} key={attempt.id}>
               <span className="delivery-step">{String(index + 1).padStart(2, "0")}</span>
-              <a href={attempt.url} target="_blank" rel="noreferrer">
+              <a href={data.dataMode==="sites-native"?"/api/dashboard":attempt.url} target="_blank" rel="noreferrer">
                 <strong>{deliveryLabel(attempt.id, language)}</strong>
                 <small>{deliveryStatusLabel(attempt.status, language)}</small>
                 {attempt.reason && attempt.status !== "skipped" ? (
@@ -1987,7 +2011,8 @@ function SourcesView({
               {{ high: t.confidenceHigh, medium: t.confidenceMedium, low: t.confidenceLow }[data.coverageConfidence]}
             </strong>
             <p>
-              {{ sufficient: t.sufficientCoverage, limited: t.limitedCoverage, insufficient: t.insufficientCoverage }[data.coverageState]}
+              {data.dataMode==="sites-native" ? (coreSourcesComplete(data.sourceHealth) ?
+                (language==="es"?"CISA y NVD disponibles. Muestra limitada a 160 CVE.":"CISA and NVD available. Sample capped at 160 CVEs.") : t.insufficientCoverage) : { sufficient: t.sufficientCoverage, limited: t.limitedCoverage, insufficient: t.insufficientCoverage }[data.coverageState]}
             </p>
             <small>{currentSources.length} / {measured.length} {language === "es" ? "fuentes al día" : "sources current"}</small>
           </article>
@@ -2023,7 +2048,7 @@ function SourcesView({
         </div>
         {data.sourceHealth.map((source) => {
           const profile = SOURCE_PROFILES[source.source];
-          const freshness = sourceFreshness(source, now);
+          const freshness = sourceFreshness(source, now,data.dataMode==="sites-native");
           const freshnessClass = freshness === "fresh"
             ? "healthy"
             : freshness === "aging"
@@ -2053,13 +2078,13 @@ function SourcesView({
                 </span>
               </span>
               <span className={`status-pill ${source.status === "healthy" ? freshnessClass : source.status}`}>
-                <i /> {excludedNativeSource(source)?outsideScopeLabel(language):source.status === "healthy" ? sourceFreshnessLabel(source, language, now) : statusLabel(source.status, language)}
+                <i /> {excludedNativeSource(source)?outsideScopeLabel(language):source.status === "healthy" ? sourceFreshnessLabel(source, language, now,data.dataMode==="sites-native") : statusLabel(source.status, language)}
               </span>
               <strong><span className="sr-only">{t.received}: </span>{excludedNativeSource(source)?"—":source.itemsReceived.toLocaleString()}</strong>
               <strong><span className="sr-only">{t.accepted}: </span>{excludedNativeSource(source)?"—":source.itemsAccepted.toLocaleString()}</strong>
               <span className="latency-cell">
                 <span className="latency-track">
-                  <i style={{ width: `${Math.max(3, (source.durationMs / maxLatency) * 100)}%` }} />
+                  <i style={{ width: `${(source.durationMs / maxLatency) * 100}%` }} />
                 </span>
                 <strong><span className="sr-only">{t.latency}: </span>{excludedNativeSource(source)?"—":`${source.durationMs}ms`}</strong>
               </span>
@@ -2137,7 +2162,7 @@ function MethodologyView({
                   <span className="score-band-track">
                     <i
                       style={{
-                        width: `${Math.max(4, (band.count / maximum) * 100)}%`,
+                        width: `${(band.count / maximum) * 100}%`,
                         background: index >= 4 ? "#c9342f" : index >= 2 ? "#f27622" : "#1747d1",
                       }}
                     />
@@ -2437,7 +2462,7 @@ python -m cyberdailylog.portfolio_feed \\
 }
 
 function ArchiveArt({ name, eager = false }: { name: string; eager?: boolean }) {
-  return <img className="archive-art" src={`/illustrations/${name}.webp`} alt="" width={768} height={512} loading={eager ? "eager" : "lazy"} decoding="async" />;
+  return <Image unoptimized className="archive-art" src={`/illustrations/${name}.webp`} alt="" width={768} height={512} loading={eager ? "eager" : "lazy"} decoding="async" />;
 }
 
 function ArchiveIntro({ view, language }: { view: View; language: Language }) {
@@ -2454,6 +2479,7 @@ function ArchiveIntro({ view, language }: { view: View; language: Language }) {
 }
 
 function DetailDialog({
+  comparison,
   item,
   language,
   onClose,
@@ -2463,6 +2489,7 @@ function DetailDialog({
   item: Vulnerability;
   language: Language;
   onClose: () => void;
+  comparison?: DashboardData["nativeSampleComparison"];
   watched: boolean;
   onWatchlist: () => void;
 }) {
@@ -2552,6 +2579,7 @@ function DetailDialog({
           <h3>{item.title}</h3>
           <p className="dialog-summary">{item.summary}</p>
           <details className="evidence-guide"><summary>{language === "es" ? "Cómo leer estas señales" : "How to read these signals"}</summary><p>{language === "es" ? "CVSS describe severidad técnica. EPSS estima probabilidad de explotación a 30 días. CISA KEV registra explotación conocida. Ninguna señal confirma por sí sola que tu versión esté afectada: contrasta producto y versión con el aviso original." : "CVSS describes technical severity. EPSS estimates exploitation probability over 30 days. CISA KEV records known exploitation. No signal alone confirms that your version is affected: check the product and version in the original advisory."}</p></details>
+          <ChangeLog comparison={comparison} language={language} only={item.id} />
           <CtiHistory item={item} language={language} />
           <div className="dialog-section">
             <span>{t.reasons}</span>
@@ -2586,7 +2614,7 @@ function DetailDialog({
           ) : null}
         </div>
         <div className="dialog-footer">
-          <span>{item.sourceName} · {formatDate(item.publishedAt, language)}</span>
+          <span>{item.sourceName} · {recordDate(item, language)}</span>
           <a className="button primary compact" href={item.sourceUrl} target="_blank" rel="noreferrer">
             {t.primarySource} <Icon name="external" size={16} />
           </a>
@@ -2599,7 +2627,11 @@ export function Dashboard({ initialData, renderedAt }: { initialData: DashboardD
   const [data, setData] = useState(initialData);
   const [view, setView] = useState<View>("overview");
   const [language, setLanguage] = useState<Language>("es");
-  const [selected, setSelected] = useState<Vulnerability | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const selected = selectedId ? data.vulnerabilities.find(v => v.id === selectedId) : null;
+  const filters = useTriageFilters();
+  function setSelected(v: Vulnerability | null) { setSelectedId(v?.id ?? null); }
+  function review(queue: Queue) { filters.reset(queue); navigate("vulnerabilities"); }
   const [watchlist, setWatchlist] = useState<Set<string>>(new Set());
   const [refreshing, setRefreshing] = useState(false);
   const [notice, setNotice] = useState("");
@@ -2625,6 +2657,7 @@ export function Dashboard({ initialData, renderedAt }: { initialData: DashboardD
 
   useEffect(() => {
     const syncView = () => {
+      setSelectedId(null);
       const hashView = window.location.hash.slice(1) as View;
       if (window.location.hash === "#main-content") return;
       setView(VIEW_KEYS.includes(hashView) ? hashView : "overview");
@@ -2694,6 +2727,7 @@ export function Dashboard({ initialData, renderedAt }: { initialData: DashboardD
           (next.generatedAt !== "" && parseTimestamp(next.generatedAt) === null) || parseTimestamp(next.nextRefreshAt) === null) {
         throw new Error("Invalid dashboard response");
       }
+      setSelectedId(id=>id && next.vulnerabilities.some(v=>v.id===id) ? id : null);
       setData(next);
       if (showNotice) {
         setNotice(
@@ -2747,6 +2781,10 @@ export function Dashboard({ initialData, renderedAt }: { initialData: DashboardD
   }
 
   const topItem = data.vulnerabilities[0];
+  const native = data.dataMode==="sites-native";
+  const es = language==="es";
+  const unavailable = native && !data.generatedAt;
+  const comparison = native ? data.nativeSampleComparison : undefined;
   const tabs: Array<[View, string]> = [
     ["overview", t.overview],
     ["vulnerabilities", t.vulnerabilities],
@@ -2757,7 +2795,7 @@ export function Dashboard({ initialData, renderedAt }: { initialData: DashboardD
 
   return (
     <>
-      <a className="skip-link" href="#main-content">
+      <a className="skip-link" href="#main-content" onClick={e=>{e.preventDefault();contentRef.current?.focus();}}>
         {language === "es" ? "Saltar al contenido" : "Skip to content"}
       </a>
       <div className="site-shell">
@@ -2824,21 +2862,23 @@ export function Dashboard({ initialData, renderedAt }: { initialData: DashboardD
       <main id="main-content" ref={contentRef} tabIndex={-1}>
       {notice ? <div className="toast" role="status">{notice}</div> : null}
 
+      {native && (sitesFreshness(data,clock??renderedAt)!=="current" || data.pipelineStatus!=="operational") &&
+          <FreshnessBanner data={data} language={language} now={clock} refreshing={refreshing} onRefresh={() => void refreshData(true)} />}
       {view === "overview" ? (
         <div className="overview-view">
+          {native && <TriageQueues data={data} language={language} open={review} />}
           <section className="hero-grid">
             <div className="hero-left">
               <div className="hero-top">
                 <div className="hero-copy">
                   <span className="eyebrow">{t.eyebrow}</span>
                   <h1>
-                    {t.heroA}
-                    <br />
-                    {t.heroB}
+                    {native ? (es ? "Triaje diario" : "Daily triage") : t.heroA}
+                    {!native && <><br />{t.heroB}</>}
                   </h1>
-                  <p>{t.heroText}</p>
+                  <p>{native ? (es ? "Comprueba qué productos usas, contrasta la versión afectada y revisa primero la explotación conocida." : "Check the products you use, verify affected versions and review known exploitation first.") : t.heroText}</p>
                   <div className="hero-actions">
-                    <button className="button primary" onClick={() => navigate("vulnerabilities")}>
+                    <button className="button primary" onClick={() => review("all")}>
                       <Icon name="database" /> {t.openBrief}
                     </button>
                     <button className="button secondary" onClick={() => navigate("methodology")}>
@@ -2848,47 +2888,50 @@ export function Dashboard({ initialData, renderedAt }: { initialData: DashboardD
                 </div>
                 <div className="briefing-art"><ArchiveArt name="01-briefing" eager /><span>{language === "es" ? "ARCHIVO DE SEÑALES / EDICIÓN DIARIA" : "SIGNAL ARCHIVE / DAILY EDITION"}</span></div>
               </div>
-              <RiskDistribution data={data} language={language} />
+              {!unavailable && <RiskDistribution data={data} language={language} />}
             </div>
             {topItem ? (
-              <PriorityCard item={topItem} language={language} onOpen={() => setSelected(topItem)} />
+              <PriorityCard checked={kevAvailable(data)} item={topItem} language={language} onOpen={() => setSelected(topItem)} />
             ) : null}
           </section>
-          <MetricStrip data={data} language={language} now={clock} />
-          <section className="daily-picks" aria-labelledby="daily-picks-title">
-            <div className="daily-picks-heading"><div><span className="eyebrow">01 / {language === "es" ? "Lectura rápida" : "Quick read"}</span><h2 id="daily-picks-title">{language === "es" ? "En el foco" : "In focus"}</h2><p>{language === "es" ? "Selección por prioridad del último informe disponible. Abre cada expediente para comprobar sus fuentes." : "Ranked selection from the latest available report. Open each case to check its sources."}</p></div><button className="button secondary compact" onClick={() => navigate("vulnerabilities")}>{t.allIntel} <Icon name="arrow" size={16} /></button></div>
+          {native ? <ChangeLog comparison={comparison} language={language}
+            onOpen={sameEdition(data) ? setSelectedId : undefined} /> : null}
+          {!unavailable && <MetricStrip data={data} language={language} now={clock} />}
+          {!!topItem && <section className="daily-picks" aria-labelledby="daily-picks-title">
+            <div className="daily-picks-heading"><div><span className="eyebrow">01 / {language === "es" ? "Lectura rápida" : "Quick read"}</span><h2 id="daily-picks-title">{language === "es" ? "En el foco" : "In focus"}</h2><p>{language === "es" ? "Selección por prioridad del último informe disponible. Abre cada expediente para comprobar sus fuentes." : "Ranked selection from the latest available report. Open each case to check its sources."}</p></div><button className="button secondary compact" onClick={() => review("all")}>{t.allIntel} <Icon name="arrow" size={16} /></button></div>
             <div className="daily-picks-grid">{[...data.vulnerabilities].sort((a,b) => b.priorityScore - a.priorityScore).slice(0,3).map((item,index) => <button className="daily-pick" key={item.id} onClick={() => setSelected(item)}><span className="pick-number">0{index+1}</span><span className="pick-content"><span className="pick-id">{item.id}</span><strong>{item.title}</strong><span className="pick-signals"><span>CVSS {item.cvssScore?.toFixed(1) ?? "—"}</span><span>EPSS {percent(item.epssScore)}</span><span>KEV {item.cisaKev ? t.yes : "—"}</span></span><span className="pick-open">{t.details} ↗</span></span></button>)}</div>
-          </section>
+          </section>}
           <details className="operations-disclosure"><summary><span>{language === "es" ? "Estado y cobertura del informe" : "Report status and coverage"}</span><span>{language === "es" ? "Ver mediciones" : "View measurements"} +</span></summary><div className="operations-content"><Pipeline language={language} status={data.pipelineStatus} dataMode={data.dataMode} /><DataDelivery data={data} language={language} now={clock} /><OperationalStatus data={data} language={language} now={clock} /></div></details>
           <SourceRail sources={data.sourceHealth} language={language} now={clock} />
           <div className="below-fold-grid">
-            <HistoryChart native={data.dataMode === "sites-native"}
+            {native ? <NativeHistory history={data.history} language={language} /> : <HistoryChart
               history={
-                data.dataMode === "live" || data.dataMode === "sites-native" ? data.history : data.history.slice(-1)
+                data.dataMode === "live" ? data.history : data.history.slice(-1)
               }
               language={language}
-            />
-            <aside className="attention-panel">
+            />}
+            {!unavailable && <aside className="attention-panel">
               <span className="section-label">{t.immediateAttention}</span>
-              <strong>{data.immediateAttentionCount}</strong>
+              <strong>{kevAvailable(data) || data.immediateAttentionCount ? data.immediateAttentionCount : "—"}</strong>
               <p>
                 {data.immediateAttentionCount
                   ? `${data.immediateAttentionCount} ${t.immediateCount}`
-                  : data.dataMode === "sites-native" && data.coverageState === "insufficient" ? (language === "es" ? "Cobertura insuficiente para descartar señales de explotación." : "Insufficient coverage to rule out exploitation signals.") : t.noImmediate}
+                  : !kevAvailable(data) || (native && data.coverageState === "insufficient") ? (language === "es" ? "Cobertura insuficiente para descartar señales de explotación." : "Insufficient coverage to rule out exploitation signals.") : t.noImmediate}
               </p>
-              <button onClick={() => navigate("vulnerabilities")}>
-                {t.openBrief} <Icon name="arrow" size={17} />
+              <button disabled={!kevAvailable(data) && !data.immediateAttentionCount} onClick={() => review("attention")}>
+                {t.attentionOnly} <Icon name="arrow" size={17} />
               </button>
-            </aside>
+            </aside>}
           </div>
           <SignalDesk data={data} language={language} />
           {data.dataMode === "sites-native" ? <SitesStatus data={data} language={language} now={clock} /> : <InterviewProof data={data} language={language} />}
         </div>
       ) : null}
 
-      {view !== "overview" ? <ArchiveIntro view={view} language={language} /> : null}
+      {!native && view !== "overview" ? <ArchiveIntro view={view} language={language} /> : null}
       {view === "vulnerabilities" ? (
         <VulnerabilityList
+          filters={filters}
           data={data}
           language={language}
           watchlist={watchlist}
@@ -2931,13 +2974,14 @@ export function Dashboard({ initialData, renderedAt }: { initialData: DashboardD
               : "Updates experienced issues during this period (11 days between the two dates). GitHub Actions blocked runs because of an account billing issue. A complete collection in Sites was verified on November 16; the website may have continued displaying older reports during the affected period."}</p>
             <a href="https://github.com/JimBLogic/CyberDailyLog/actions/runs/42015347526" target="_blank" rel="noopener noreferrer">{language === "es" ? "Ver registro de la incidencia ↗" : "View incident record ↗"}</a>
           </section>
-          <FreshnessBanner data={data} language={language} now={clock} refreshing={refreshing} onRefresh={() => void refreshData(true)} />
+
         </ServiceNoticeDialog>
       ) : null}
 
       {selected ? (
         <DetailDialog
           item={selected}
+          comparison={sameEdition(data) ? comparison : undefined}
           language={language}
           watched={watchlist.has(selected.id)}
           onWatchlist={() => toggleWatchlist(selected.id)}
@@ -2951,7 +2995,7 @@ export function Dashboard({ initialData, renderedAt }: { initialData: DashboardD
 
 function SitesStatus({data, language, now, compact=false}: {data: DashboardData; language: Language; now?:number|null; compact?:boolean}) {
   const es = language === "es";
-  return <section className="delivery-card" role="status">
+  return <section className="delivery-card collection-summary" role="status">
     <span className="section-label">{es ? "Recopilación en Sites · sin GitHub Actions" : "Sites collection · no GitHub Actions"}</span>
     <h2>{es ? "Fuentes oficiales consultadas desde esta web" : "Official sources collected by this website"}</h2>
     <p>{es ? "CISA KEV y NVD paginado, con EPSS para hasta 160 candidatos. SANS ISC y Hacker News aportan contexto etiquetado. El cierre diario de esta etapa exige CISA y NVD completos; no incluye GHSA ni el modelo CTI original." : "CISA KEV and paginated NVD, with EPSS for up to 160 candidates. SANS ISC and Hacker News provide labelled context. A daily close in this phase requires complete CISA and NVD; GHSA and the original CTI model are excluded."}</p>
@@ -2959,13 +3003,13 @@ function SitesStatus({data, language, now, compact=false}: {data: DashboardData;
       <div><span>{es ? "Datos recopilados" : "Collected at"}</span><strong>{sitesCollectedAt(data.generatedAt, language)}</strong><small>{es ? "hora de Madrid" : "Madrid time"}</small></div>
       <div><span>{es ? "Conservación" : "Storage"}</span><strong>{data.nativeRuntime?.storage === "persistent" ? "Sites" : (es ? "No disponible" : "Unavailable")}</strong></div>
       <div><span>{es ? "Salud operativa" : "Operational health"}</span><strong>{nativeHealthLabel(data,language)}</strong><small>{es ? "Cobertura limitada por el alcance nativo (sin GHSA ni CTI Python)." : "Coverage limited by native scope (no GHSA or Python CTI)."}</small></div>
-      <div><span>{es ? "Último intento" : "Last attempt"}</span><strong>{data.nativeRuntime?.lastAttemptOutcome ?? "—"}</strong><small>{data.nativeRuntime?.lastAttemptAt ? sitesCollectedAt(data.nativeRuntime.lastAttemptAt, language) : "—"}</small></div>
+      <div><span>{es ? "Último intento" : "Last attempt"}</span><strong>{es ? ({collected:"Recopilado",partial:"Parcial",failed:"Fallido",busy:"En curso","not-attempted":"Sin intento"}[data.nativeRuntime?.lastAttemptOutcome ?? "not-attempted"] ?? "—") : data.nativeRuntime?.lastAttemptOutcome ?? "—"}</strong><small>{data.nativeRuntime?.lastAttemptAt ? sitesCollectedAt(data.nativeRuntime.lastAttemptAt, language) : "—"}</small></div>
     </div>
     <p>{es ? "Objetivo diario: 05:00 de Madrid, con comprobación y recuperación a las 06:00. La caché vence a las 05:00 aunque hubiera una consulta reciente. Solo un archivo guardado y leído de nuevo acredita el cierre; la ejecución automática se comprueba en el historial de la tarea." : "Daily target: 05:00 Madrid time, with verification and recovery at 06:00. The cache expires at 05:00 even after a recent request. Only a stored and read-back archive proves a close; unattended execution is verified in task history."}</p>
     <NativeDailyPanel data={data} language={language} />
     {compact?<a className="button compact" href="#native-evidence">{es?"Ver fiabilidad y muestra":"View reliability and sample"}</a>:<NativeEvidencePanel data={data} language={language} now={now} />}
     {data.nativeRuntime?.historyReadComplete===false?<p role="status">{es ? "Comprobación del histórico incompleta: se muestran solo los cierres que se han podido verificar." : "History verification incomplete: showing only independently verified closes."}</p>:null}
-    {data.nativeRuntime?.lastError ? <p>{data.nativeRuntime.lastError}</p> : null}
+    {data.nativeRuntime?.lastError ? <p>{es ? data.nativeRuntime.lastError : "Check the last attempt and source availability in the saved report."}</p> : null}
     <a className="button compact" href="/api/export?format=json">{es ? "Exportar informe" : "Export report"}</a>
   </section>;
 }
@@ -2975,8 +3019,11 @@ function SitesEngineering({data, language, now}: {data: DashboardData; language:
   return <section className="view-section engineering-view" data-native-view="engineering"><div className="view-heading"><div>
     <span className="eyebrow">Sites runtime</span><h1>{es ? "Ejecución independiente de GitHub" : "Execution independent of GitHub"}</h1>
     <p>{es ? "El Worker de Sites consulta las fuentes oficiales y conserva la última recopilación en almacenamiento persistente de Sites. No necesita Actions, token GitHub ni un despliegue por informe." : "The Sites Worker queries official sources and retains the latest collection in persistent Sites storage. It requires no Actions, GitHub token or per-report deployment."}</p>
-    </div></div><SitesStatus data={data} language={language} now={now} />
+    </div><a className="button secondary compact" href={data.repositoryUrl + "/blob/main/docs/DASHBOARD.md"} target="_blank" rel="noreferrer">{es?"Arquitectura y pruebas":"Architecture and tests"}</a></div>
+    <ol className="native-flow">{(es ? ["NVD y CISA KEV","Triaje en Sites","Archivo diario en R2","Panel y exportación"] : ["NVD and CISA KEV","Sites triage","Daily R2 archive","Dashboard and export"]).map(label=><li key={label}>{label}</li>)}</ol>
+    <SitesStatus data={data} language={language} now={now} />
     <article className="paper-panel"><h2>{es ? "Límites y evidencia" : "Limits and evidence"}</h2><p>{es ? "La puntuación es la heurística del recopilador oficial; no es el modelo CTI stateful de Python. La telemetría y el SLO históricos de GitHub no se mezclan con esta etapa. La telemetría diaria de Sites tiene su propio contrato y archivo. GHSA y el CTI original siguen fuera del alcance; una solicitud HTTP no se atribuye automáticamente al programador." : "Scores use the official collector heuristic, not the stateful Python CTI model. Historical GitHub telemetry and SLO are not mixed into this phase. Sites daily telemetry has its own contract and archive. GHSA and original CTI remain outside this scope; an HTTP request is not automatically attributed to the scheduler."}</p>
+    <ChangeLog comparison={data.nativeSampleComparison} language={language} />
     <p>run_id: {data.nativeRuntime?.runId ?? "—"}</p><a href="/api/dashboard">JSON API</a></article></section>;
 }
 
@@ -2988,7 +3035,7 @@ function NativeDailyPanel({data,language}:{data:DashboardData;language:Language}
  return <div className="reliability-panel"><h3>{es?'Cierre diario en Sites':'Sites daily close'}</h3>
  <p><strong>{confirmed?(es?'Archivo confirmado':'Archive confirmed'):(es?'Cierre pendiente':'Close pending')}</strong> · {daily.date} · {confirmed&&daily.publishedAt?sitesCollectedAt(daily.publishedAt,language):'—'} {confirmed?(late?(es?'· Fuera del plazo diario':'· After the daily deadline'):(es?'· Dentro del plazo diario':'· Within the daily deadline')):''}</p>
  <p>{es?'Objetivo de esta edición':'Edition target'}: {sitesCollectedAt(daily.scheduledFor,language)} · {es?'Límite':'Deadline'}: {sitesCollectedAt(daily.deadlineAt,language)} ({es?'hora de Madrid':'Madrid time'})</p>
- <p>{es?'Núcleo medido: CISA y NVD completos. No equivale al SLO histórico de GitHub.':'Measured core: complete CISA and NVD. This is separate from the historical GitHub SLO.'}</p>
+ <p>{es?'Para confirmar el cierre se requieren CISA y NVD completos y un archivo verificado.':'A close requires complete CISA and NVD results and a verified archive.'}</p>
  {confirmed&&Date.parse(data.generatedAt)<Date.parse(daily.scheduledFor)?<p>{es?"El archivo de ese día está confirmado, pero la muestra visible conserva una recopilación anterior.":"That day’s archive is confirmed, but the visible sample retains an earlier collection."}</p>:null}
  {confirmed?<a href={`/api/daily?date=${daily.date}`} target="_blank" rel="noreferrer">{es?'Abrir archivo diario verificado':'Open verified daily archive'} ↗</a>:null}
  <details className="recovery-details"><summary>{es?'Intentos y recuperación observados':'Observed attempts and recovery'}</summary>
