@@ -4,11 +4,18 @@ Panel bilingüe y autónomo que consulta fuentes oficiales y guarda el informe
 en Sites. GitHub y Actions no son necesarios para recopilar, conservar ni leer
 la edición. El repositorio externo es una copia opcional del código.
 
+## Triaje y cambios por CVE
+
+Hoy permite revisar KEV, CVSS ≥ 9 fuera de KEV y la muestra completa.
+La comparación diaria muestra los cambios de evidencia y prioridad de los
+CVE comunes a dos muestras. La salida de la muestra no implica resolución.
+Consulta el [contrato nativo](docs/SITES_NATIVE.md).
+
 ## Operación diaria en Sites
 
 Objetivo: 05:00 Europe/Madrid; comprobación y recuperación: 06:00, con ajuste
-automático entre horario de invierno y verano. Se reutiliza la tarea compartida
-con ABCM, ejecutando cada Site de forma independiente. No se necesita publicar
+automático entre horario de invierno y verano. La tarea programada se comprueba por separado en su historial.
+Un cierre HTTP acredita la edición, sin identificar a quien lo inició. No se necesita publicar
 una versión por informe ni mantener la web abierta.
 
 El contrato `sites-daily-v3` permite cerrar la edición desde las 05:00 y mide
@@ -43,7 +50,7 @@ SLO histórico siguen fuera del alcance de esta etapa.
 
 ## Ejecutar en local
 
-Requiere Node.js `>=22.13.0` y npm. Desde el repositorio principal:
+Requiere Node.js `>=22.19.0` y npm. Desde el repositorio principal:
 
 ```bash
 cd dashboard

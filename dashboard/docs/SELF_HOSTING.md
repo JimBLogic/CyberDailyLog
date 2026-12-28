@@ -19,7 +19,7 @@ npm run typecheck
 npm run lint
 ```
 
-Requiere Node.js >=22.13.0; Node 24 en la validación del espejo. `npm test`
+Requiere Node.js >=22.19.0; Node 24 en la validación del espejo. `npm test`
 construye el Worker y prueba la API, R2 simulado, fechas, privacidad e
 invariantes de lectura. El chequeo de tipos necesita el artefacto del build.
 

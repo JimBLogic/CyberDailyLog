@@ -127,7 +127,7 @@ jobs:
       - name: Setup Node.js # actions/setup-node@v6.0.0
         uses: actions/setup-node@2028fbc5c25fe9cf00d9f06a71cc4710d4507903
         with:
-          node-version: '22.13.0'
+          node-version: '24.19.0'
           cache: npm
           cache-dependency-path: dashboard/package-lock.json
       - name: Install dashboard dependencies

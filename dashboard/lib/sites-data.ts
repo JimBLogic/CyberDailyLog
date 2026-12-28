@@ -1,7 +1,7 @@
 import { collectOfficialSources, type OfficialBackupResult } from "./official-backup";
 import {collectSitesContext} from "./sites-context";
 import {madridDailyWindow,expiresAtDailyBoundary,coreSourcesComplete,dailyRecord,validArchiveDate,type NativeAttempt,type NativeDaily} from "./sites-daily";
-import type { DashboardData, HistoryPoint, SourceHealth, NativeSampleComparison, Vulnerability } from "./types";
+import type { DashboardData, HistoryPoint, SourceHealth, NativeSampleComparison, NativeSampleSignals } from "./types";
 
 const REPORT_URL = "/api/export?format=json";
 const STATE_KEY = "cyberdailylog/native/state-v1.json";
@@ -380,22 +380,46 @@ export function compareNativeSamples(current:DashboardData,previous:DashboardDat
  const currentDate=current.nativeDaily?.date,previousDate=previous.nativeDaily?.date;
  if(!currentDate||!previousDate||!validArchiveDate(currentDate)||!validArchiveDate(previousDate)||currentDate<=previousDate||
     !isValidDailyArchive(current,currentDate)||!isValidDailyArchive(previous,previousDate))return null;
- function inventory(data:DashboardData) {
-  if(!Array.isArray(data.vulnerabilities)||data.vulnerabilities.length!==data.assessed||data.assessed>160)return null;
-  const items=new Map<string,Vulnerability>();
-  for(const item of data.vulnerabilities){
-   if(!item||!/^CVE-\d{4}-\d{4,}$/.test(item.id)||items.has(item.id)||!Number.isFinite(item.priorityScore)||item.priorityScore<0||item.priorityScore>10)return null;
-   items.set(item.id,item);
-  }
-  return items;
+ function inventory(data: DashboardData) {
+   if (!Array.isArray(data.vulnerabilities) || data.vulnerabilities.length !== data.assessed ||
+       data.assessed > 160 || data.minimumPriority !== 5) return null;
+   const items = new Map<string, NativeSampleSignals>();
+   let above = 0, immediate = 0;
+   for (const item of data.vulnerabilities) {
+     if (!item || typeof item.id !== "string" || !/^CVE-\d{4}-\d{4,}$/.test(item.id) || items.has(item.id)) return null;
+     const {id, priorityScore, cvssScore, epssScore, cisaKev, knownExploited, knownRansomwareUse} = item;
+     if (!Number.isFinite(priorityScore) || priorityScore < 0 || priorityScore > 10 ||
+         (cvssScore !== null && (!Number.isFinite(cvssScore) || cvssScore < 0 || cvssScore > 10)) ||
+         (epssScore !== null && (!Number.isFinite(epssScore) || epssScore < 0 || epssScore > 1)) ||
+         typeof cisaKev !== "boolean" || typeof knownExploited !== "boolean" ||
+         typeof knownRansomwareUse !== "boolean") return null;
+     const flagged = cisaKev || knownExploited || knownRansomwareUse;
+     if (flagged) immediate++;
+     if (flagged || priorityScore >= data.minimumPriority) above++;
+     items.set(id, {priorityScore, cvssScore, epssScore, cisaKev, knownExploited, knownRansomwareUse});
+   }
+   return above === data.aboveThreshold && immediate === data.immediateAttentionCount ? items : null;
  }
- const a=inventory(previous),b=inventory(current);if(!a||!b)return null;
- const common=Array.from(b.keys()).filter(id=>a.has(id));
- const evidence=(v:Vulnerability)=>[v.cisaKev,v.knownExploited,v.knownRansomwareUse,v.cvssScore,v.epssScore];
+ const a = inventory(previous), b = inventory(current);
+ if (!a || !b) return null;
+ let retained = 0, changedPriority = 0, changedEvidence = 0;
+ const changes: NonNullable<NativeSampleComparison["changes"]> = [];
+ // Preserve the current archive's triage order. A change in availability
+ // (including null to zero) is evidence, even when the score is unchanged.
+ for (const [id, after] of Array.from(b)) {
+   const before = a.get(id);
+   if (!before) continue;
+   retained++;
+   const priority = before.priorityScore !== after.priorityScore;
+   const evidence = before.cvssScore !== after.cvssScore || before.epssScore !== after.epssScore ||
+     before.cisaKev !== after.cisaKev || before.knownExploited !== after.knownExploited ||
+     before.knownRansomwareUse !== after.knownRansomwareUse;
+   if (priority) changedPriority++;
+   if (evidence) changedEvidence++;
+   if (priority || evidence) changes.push({id, before, after});
+ }
  return {basis:"verified-daily-samples",previousDate,currentDate,previousCount:a.size,currentCount:b.size,
-   entered:b.size-common.length,left:a.size-common.length,retained:common.length,
-   changedPriority:common.filter(id=>a.get(id)!.priorityScore!==b.get(id)!.priorityScore).length,
-   changedEvidence:common.filter(id=>JSON.stringify(evidence(a.get(id)!))!==JSON.stringify(evidence(b.get(id)!))).length};
+   entered:b.size-retained,left:a.size-retained,retained,changedPriority,changedEvidence,changes};
 }
 
 const sampleComparisonCache=new WeakMap<ReportBucket,{key:string;expiresAt:number;result:Promise<NativeSampleComparison|null>}>();

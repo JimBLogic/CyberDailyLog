@@ -61,7 +61,9 @@ export const SOURCE_EXPECTED_INTERVAL_MINUTES: Record<string, number> = {
   official_epss_backup: 120,
 };
 
-export function sourceExpectedIntervalMs(source: string) {
+export function sourceExpectedIntervalMs(source: string, nativeDaily = false) {
+  // Native collection is daily. The two-hour legacy fallback cadence is unrelated.
+  if (nativeDaily) return 86_400_000;
   return (SOURCE_EXPECTED_INTERVAL_MINUTES[source] ?? 1_440) * 60_000;
 }
 
