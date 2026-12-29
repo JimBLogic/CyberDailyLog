@@ -259,7 +259,10 @@ def test_rss_decodes_sans_malformed_and_nested_numeric_entities():
 def test_rss_entity_decoding_keeps_script_and_style_filtering():
     from cyberdailylog.collectors.rss import _plain_text
 
-    assert _plain_text(
-        "&amp;lt;script&amp;gt;hidden&amp;lt;/script&amp;gt;"
-        "<style>hidden too</style><p>Visible &#;39;text&#;39;</p>"
-    ) == "Visible 'text'"
+    assert (
+        _plain_text(
+            "&amp;lt;script&amp;gt;hidden&amp;lt;/script&amp;gt;"
+            "<style>hidden too</style><p>Visible &#;39;text&#;39;</p>"
+        )
+        == "Visible 'text'"
+    )
