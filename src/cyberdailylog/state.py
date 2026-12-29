@@ -239,6 +239,10 @@ class StateLedger:
                     ):
                         continue
                     for key, value in previous_source.items():
+                        # Old CISA snapshots mislabeled the KEV date as disclosure.
+                        # Never reintroduce those two synthetic timestamps.
+                        if item.source_type == "government_kev" and key in {"published_at", "modified_at"}:
+                            continue
                         if snapshot.get(key) is None:
                             snapshot[key] = value
                 record["observations"][item.source_name] = snapshot
@@ -301,6 +305,7 @@ class StateLedger:
             recent = any(
                 (i.published_at and since <= i.published_at <= until)
                 or (i.modified_at and since <= i.modified_at <= until)
+                or (i.source_type == "government_kev" and i.kev_date_added and since <= i.kev_date_added <= until)
                 for i in incoming
             )
             first_catalog = not self.data["catalog_baselined"] and all(
