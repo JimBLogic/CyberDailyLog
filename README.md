@@ -1,5 +1,49 @@
 # CyberDailyLog
 
+[English](README.md) · [Español](README.es.md) · [JimBLogic portfolio](https://jimblogic.github.io/)
+
+**Defensive threat-intelligence research · CVE triage · reproducible evidence**
+
+## Start here
+
+| Your goal | Where to go |
+| --- | --- |
+| Review today's evidence | [Live dashboard](https://cyberdailylog.jimblogic.chatgpt.site/) |
+| Check whether the daily edition closed | [Source health](https://cyberdailylog.jimblogic.chatgpt.site/api/health) · [28-day reliability](https://cyberdailylog.jimblogic.chatgpt.site/api/reliability) |
+| Understand how the native dashboard works | [Current edition](#current-sites-native-edition) · [Native architecture](docs/DASHBOARD.md) |
+| Reproduce historical Python reports | [Archived data](#use-the-archived-python-data) · [Offline local setup](#run-locally) |
+| Inspect evidence limits and methodology | [Longitudinal contract](dashboard/docs/NATIVE_LONGITUDINAL.md) · [Source catalogue](docs/SOURCE_CATALOG.md) |
+| Contribute | [Contribution guide](CONTRIBUTING.md) |
+
+## Two separate evidence paths
+
+```mermaid
+flowchart TD
+    subgraph Native["LIVE — Sites native"]
+        N["CISA KEV and NVD"] --> C["Daily collection and validation"]
+        E["Available EPSS"] --> C
+        C --> A["Verified archive / native dashboard"]
+        A --> T["Analyst triage and health"]
+    end
+    subgraph Python["HISTORICAL — Python"]
+        S["Structured sources and curated context"] --> P["Python collection and scoring"]
+        P --> R["Archived reports and JSON feeds"]
+    end
+    R -. "historical first-observation dates; no score import" .-> T
+```
+
+**Read the diagram:** Sites publishes the live edition autonomously, while the repository retains the original reproducible Python pipeline and its archived outputs. Historical first-observation dates support longitudinal context, but neither scores nor missing observations are interchangeable.
+
+### Essential interpretation
+
+| Evidence | Meaning |
+| --- | --- |
+| KEV entry | CISA has listed known exploitation; check your inventory. |
+| CVSS / EPSS | Severity and estimated exploitation probability are different signals. |
+| Selected sample | Up to 160 CVEs displayed; not the entire source population. |
+| Missing score or archive | Unknown or unavailable, not zero. |
+| Sample exit or re-entry | A change of observed membership, not remediation or rediscovery. |
+
 **Live dashboard:** [CyberDailyLog Intelligence Dashboard](https://cyberdailylog.jimblogic.chatgpt.site/) — bilingual defensive vulnerability triage, source health, sample comparisons, and daily archive reliability.
 
 CyberDailyLog has two independently reproducible paths: the live Sites-native dashboard and the original Python intelligence pipeline. The live Site collects official CISA KEV and paginated NVD daily, enriches a bounded sample with FIRST EPSS, and separates SANS ISC and community context from evidence. It does not depend on GitHub Actions or a visitor opening the page.
