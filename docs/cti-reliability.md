@@ -1,5 +1,7 @@
 # CTI state and publication reliability
 
+[Español](cti-reliability.es.md)
+
 > Historical Python pipeline design and measurements. The live Sites-native dashboard uses a distinct archive and timing contract, not this stateful CTI ledger or GitHub SLO. See [current architecture](DASHBOARD.md) and [native operation](../dashboard/docs/SITES_NATIVE.md). The former cron/recovery schedule is not active.
 
 ## Durable intelligence

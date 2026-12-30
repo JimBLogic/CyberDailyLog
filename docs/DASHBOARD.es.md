@@ -53,7 +53,7 @@ Consulta el [README del panel](../dashboard/README.md) para conocer los requisit
 
 ## Proceso original de Python
 
-La [guía operativa](operations.md), los [contratos de integración](INTEGRATION.md) y el [registro CTI](cti-reliability.md) existentes describen el proceso independiente y las fuentes de datos archivadas en GitHub. Siguen siendo útiles para la reproducibilidad y la investigación histórica; no constituyen una afirmación de que el Site nativo en directo disponga de toda la funcionalidad de seguimiento de estados del CTI de Python.
+La [guía operativa](operations.md), los [contratos de integración](INTEGRATION.md) y el [registro CTI](cti-reliability.es.md) existentes describen el proceso independiente y las fuentes de datos archivadas en GitHub. Siguen siendo útiles para la reproducibilidad y la investigación histórica; no constituyen una afirmación de que el Site nativo en directo disponga de toda la funcionalidad de seguimiento de estados del CTI de Python.
 
 La privacidad sigue siendo explícita: [página pública de privacidad](https://cyberdailylog.jimblogic.chatgpt.site/privacidad). Los trabajos de fiabilidad no introdujeron seguimiento a nivel de aplicación, inventario de visitantes ni recopilación de datos privados.
 
