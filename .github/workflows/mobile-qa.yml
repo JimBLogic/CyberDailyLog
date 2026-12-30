@@ -80,6 +80,11 @@ jobs:
       - name: Run isolated candidate locale and keyboard journeys
         working-directory: qa/mobile
         run: bash run-local-locale-qa.sh
+      - name: Verify missing client module and manual recovery
+        working-directory: qa/mobile
+        env:
+          CDL_LOCAL_QA_MATRIX: module-recovery
+        run: bash run-local-locale-qa.sh
       - name: Preserve local candidate QA evidence
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
@@ -88,5 +93,7 @@ jobs:
           path: |
             qa/mobile/test-results/locale-navigation/
             qa/mobile/playwright-report/locale-navigation/
+            qa/mobile/test-results/module-recovery/
+            qa/mobile/playwright-report/module-recovery/
           retention-days: 14
           if-no-files-found: warn

@@ -1,4 +1,5 @@
 import { THEME_BOOTSTRAP_SCRIPT } from "@/lib/local-preferences";
+import { CLIENT_LOAD_RECOVERY_SCRIPT } from "@/lib/client-load-recovery";
 import type { Metadata } from "next";
 import "@fontsource/archivo-black/400.css";
 import "@fontsource-variable/inter";
@@ -82,7 +83,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" suppressHydrationWarning>
-      <head><script dangerouslySetInnerHTML={{ __html: THEME_BOOTSTRAP_SCRIPT }} /></head>
+      <head><script dangerouslySetInnerHTML={{ __html: THEME_BOOTSTRAP_SCRIPT }} /><script dangerouslySetInnerHTML={{ __html: CLIENT_LOAD_RECOVERY_SCRIPT }} /></head>
       <body>{children}</body>
     </html>
   );
