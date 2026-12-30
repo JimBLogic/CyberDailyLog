@@ -50,3 +50,13 @@ CDL_LOCAL_QA_MATRIX=module-recovery bash qa/mobile/run-local-locale-qa.sh
 ```
 
 This separate opt-in matrix runs eight journeys (320 and 1440 CSS pixels × light/dark × EN/ES). A normal hydrated fixture page first loads exactly one real hashed `/assets/dashboard-<hash>.js` module from the compiled candidate. In a separate fresh browser context only that exact URL is deliberately aborted; the test does not modify the asset, the fixture's R2 objects, or any production response. It checks the localized manual reload alert, visible 44 CSS-pixel control, theme and full URL preservation, no document reload during a bounded three-second observation, and no new recovery storage keys. The exact module is then unblocked; pressing Enter on the manual recovery button must reload once and restore interactive navigation. The same loopback-only browser and synthetic-store readbacks apply. Normal and recovered pages must not show a failure notice. Reports are saved in `test-results/module-recovery/` and `playwright-report/module-recovery/`. No automatic retry is tested or promised; this narrowly verifies one simulated unavailable client asset, not all caching failures, slow connections, or physical browsers.
+
+## Two-version retained asset check (isolated fixture; explicit previous build)
+
+With the current candidate compiled and its verified predecessor's assets retained, point to a separately built and verified predecessor artifact, never a production location:
+
+```bash
+CDL_QA_PREVIOUS_SERVER=/absolute/verified/previous/dist/server CDL_LOCAL_QA_MATRIX=retained-assets bash qa/mobile/run-local-locale-qa.sh
+```
+
+One desktop Chromium journey requests exactly one old SSR document using the fixture-only QA marker, checks the old Worker response header, and loads the exact index and dashboard modules identified from that predecessor's manifest. It verifies the actual response bytes and SHA-256 against the old local artifact while the server delivers static assets from the current retained build. It checks old-client hydration and in-document navigation/language switching, with no cross-version RSC or replacement document requests. The read-only dashboard remains the current synthetic Worker with the same fictional CVE and edition identity; both isolated stores and outbound counters are checked. The test stops if the explicit old build, manifest, or retained assets are missing. Results are saved in `test-results/retained-assets/` and `playwright-report/retained-assets/`. It does not certify every stale browser cache pattern, compatibility with cross-version RSC navigation, physical devices, or production behaviour.

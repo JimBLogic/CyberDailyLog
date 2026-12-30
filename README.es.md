@@ -16,7 +16,7 @@ CyberDailyLog permite priorizar avisos públicos de vulnerabilidades, consultar 
 2. [Prioridades](https://cyberdailylog.jimblogic.chatgpt.site/?lang=es#vulnerabilities) — revisa la explotación conocida y contrasta los productos y versiones afectados con tu inventario.
 3. Abre un aviso, consulta su fuente oficial y decide si te afecta.
 
-[Comparte una sección · evidencia v73](docs/sites-release-2026-12-30-v73.es.md) · [Lectura sencilla · evidencia v74](docs/sites-release-2026-12-30-v74.es.md) · [Compatibilidad entre versiones](docs/client-release-compatibility.es.md).
+[Comparte una sección · evidencia v73](docs/sites-release-2026-12-30-v73.es.md) · [Lectura sencilla · evidencia v74](docs/sites-release-2026-12-30-v74.es.md) · [Compatibilidad entre versiones · evidencia v75](docs/sites-release-2026-12-30-v75.es.md).
 
 **Interpreta con cuidado:** una evidencia ausente significa desconocido, no cero ni seguridad. Los cambios comparan muestras archivadas, no todas las vulnerabilidades. Una salida de la muestra no implica resolución.
 

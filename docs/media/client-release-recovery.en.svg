@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="740" viewBox="0 0 480 740" role="img" aria-labelledby="title desc" xml:lang="en">
+<title id="title">CyberDailyLog · client release recovery</title>
+<desc id="desc">Observed after v74: a stale v73 client module tried to load an old dependency which returned HTTP 404. The page appeared blank; one manual reload recovered the interface. v75 serves six retained public client files, totaling 426,831 bytes; both aliases returned HTTP 200 with exact bytes. If a local module load fails, the user can choose a manual reload. Eight synthetic cases passed; this does not guarantee every delivery path or browser.</desc>
+<rect width="480" height="740" rx="16" fill="#f3f0e9"/>
+<text x="24" y="38" font-family="Arial,Helvetica,sans-serif" font-size="27" font-weight="750" fill="#14233e">CyberDailyLog</text>
+<text x="24" y="78" font-family="Arial,Helvetica,sans-serif" font-size="24" font-weight="750" fill="#14233e">Why a page appeared blank</text>
+<rect x="18" y="103" width="444" height="247" rx="14" fill="#fff" stroke="#9b3b20" stroke-width="2"/>
+<text x="34" y="136" font-family="Arial,Helvetica,sans-serif" font-size="21" font-weight="750" fill="#9b3b20">v74 · OBSERVED INCIDENT</text>
+<text x="34" y="175" font-family="Arial,Helvetica,sans-serif" font-size="22" font-weight="650" fill="#14233e">Old v73 client module</text>
+<path d="M42 183v18m-5-5 5 5 5-5" stroke="#9b3b20" stroke-width="2" fill="none"/>
+<text x="34" y="231" font-family="Arial,Helvetica,sans-serif" font-size="22" font-weight="650" fill="#14233e">Missing dependency · HTTP 404</text>
+<path d="M42 239v18m-5-5 5 5 5-5" stroke="#9b3b20" stroke-width="2" fill="none"/>
+<text x="34" y="287" font-family="Arial,Helvetica,sans-serif" font-size="22" font-weight="700" fill="#14233e">Blank page</text>
+<text x="34" y="327" font-family="Arial,Helvetica,sans-serif" font-size="21" font-weight="600" fill="#14233e">One manual reload restored UI</text>
+<rect x="18" y="366" width="444" height="163" rx="14" fill="#14233e"/>
+<text x="34" y="399" font-family="Arial,Helvetica,sans-serif" font-size="20" font-weight="750" fill="#a8bfff">v75 · RETENTION VERIFIED</text>
+<text x="34" y="440" font-family="Arial,Helvetica,sans-serif" font-size="22" font-weight="650" fill="#fff">6 retained public client files</text>
+<text x="34" y="475" font-family="Arial,Helvetica,sans-serif" font-size="22" font-weight="650" fill="#fff">426,831 bytes · two aliases</text>
+<text x="34" y="510" font-family="Arial,Helvetica,sans-serif" font-size="22" font-weight="650" fill="#fff">HTTP 200 · exact bytes</text>
+<rect x="18" y="545" width="444" height="145" rx="14" fill="#fff" stroke="#1747d1" stroke-width="2"/>
+<text x="34" y="577" font-family="Arial,Helvetica,sans-serif" font-size="23" font-weight="750" fill="#1747d1">Manual recovery option</text>
+<text x="34" y="617" font-family="Arial,Helvetica,sans-serif" font-size="22" font-weight="600" fill="#14233e">Only on local module failure</text>
+<text x="34" y="655" font-family="Arial,Helvetica,sans-serif" font-size="22" font-weight="600" fill="#14233e">8/8 synthetic cases passed</text>
+<text x="24" y="720" font-family="Arial,Helvetica,sans-serif" font-size="22" font-weight="650" fill="#344463">Not a universal guarantee.</text>
+</svg>

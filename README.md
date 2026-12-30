@@ -16,7 +16,7 @@ CyberDailyLog helps you prioritise publicly reported vulnerabilities, check the 
 2. [Briefing](https://cyberdailylog.jimblogic.chatgpt.site/?lang=en#vulnerabilities) — review known exploitation and compare affected products and versions with your inventory.
 3. Open an advisory, read its official source and decide whether it applies.
 
-[Share a section · v73 evidence](docs/sites-release-2026-12-30-v73.md) · [Plain-language review · v74 evidence](docs/sites-release-2026-12-30-v74.md) · [Client release compatibility](docs/client-release-compatibility.md).
+[Share a section · v73 evidence](docs/sites-release-2026-12-30-v73.md) · [Plain-language review · v74 evidence](docs/sites-release-2026-12-30-v74.md) · [Client release compatibility · v75 evidence](docs/sites-release-2026-12-30-v75.md).
 
 **Read with care:** missing evidence means unknown, not zero or safety. Changes compare archived samples, not all vulnerabilities. Leaving a sample does not mean a fix.
 
