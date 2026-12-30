@@ -3012,6 +3012,7 @@ export function Dashboard({ initialData, renderedAt, initialLanguage = "en" }: {
             <button
               type="button"
               className={language === "en" ? "active" : ""}
+              lang="en"
               aria-label="English"
               aria-pressed={language === "en"}
               onClick={() => changeLanguage("en")}
@@ -3021,6 +3022,7 @@ export function Dashboard({ initialData, renderedAt, initialLanguage = "en" }: {
             <button
               type="button"
               className={language === "es" ? "active" : ""}
+              lang="es"
               aria-label="Español"
               aria-pressed={language === "es"}
               onClick={() => changeLanguage("es")}

@@ -103,9 +103,11 @@ function PrivacySpanish() {
             <p>
               Las tres preferencias permanecen en <code>localStorage</code> hasta que
               las borres con el control inferior o desde la configuración del
-              navegador. El código no las envía a CyberDailyLog, a las APIs de
-              fuentes ni a un servidor propio, y no añade un identificador del
-              visitante.
+              navegador. La aplicación no transmite el contenido de <code>localStorage</code>,
+              tu lista de seguimiento ni el modo de color; no añade un identificador
+              del visitante. Si eliges o compartes un idioma, este sí forma parte
+              de la dirección <code>?lang=</code>, visible para el proveedor durante
+              una solicitud normal.
             </p>
             <p>
               El runtime Vinext generado durante la build usa además
@@ -225,9 +227,11 @@ function PrivacyEnglish() {
             </ul>
             <p>
               All three stay in <code>localStorage</code> until you use the control below
-              or clear this site&apos;s browser data. The application does not send
-              them to CyberDailyLog, source APIs or an app-owned server, and it does
-              not add a visitor identifier.
+              or clear this site&apos;s browser data. The application does not transmit the
+              contents of <code>localStorage</code>, your watchlist or colour mode,
+              and does not add a visitor identifier. If you choose or share a
+              language, it is part of the <code>?lang=</code> URL, visible to the
+              hosting provider during a normal request.
             </p>
             <p>
               The Vinext runtime generated during the build also uses

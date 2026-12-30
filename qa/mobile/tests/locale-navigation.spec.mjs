@@ -27,10 +27,15 @@ async function layout(page, info, label) {
   await page.evaluate(() => document.fonts.ready);
   const dimensions = await page.evaluate(() => ({
     viewport: innerWidth, width: document.documentElement.clientWidth, scroll: document.documentElement.scrollWidth,
+    overflow: Array.from(document.querySelectorAll('body *')).flatMap(el => {
+      const box = el.getBoundingClientRect();
+      return box.right > document.documentElement.clientWidth + 1 && box.width > 0
+        ? [{tag: el.tagName, className: el.getAttribute('class'), right: Math.round(box.right)}] : [];
+    }).slice(0, 20),
   }));
-  expect(dimensions.viewport).toBe(info.project.use.viewport.width);
-  expect(dimensions.scroll, label + ': page reflow').toBeLessThanOrEqual(dimensions.width + 1);
   await info.attach(label + '-layout', { body: JSON.stringify(dimensions), contentType: 'application/json' });
+  expect(dimensions.viewport, label + ': emulated width').toBe(info.project.use.viewport.width);
+  expect(dimensions.scroll, label + ': page reflow').toBeLessThanOrEqual(dimensions.width + 1);
 }
 
 const violationsByContext = new WeakMap();
@@ -71,6 +76,13 @@ test('English first; bilingual queries, keyboard, history, links and layout', as
   if (await page.locator('html').getAttribute('data-theme') !== theme) await page.locator('.theme-toggle').click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
   await layout(page, info, 'en-methodology');
+  if (info.project.use.viewport.width <= 680) {
+    const order = await page.evaluate(() => ({
+      nav: document.querySelector('.masthead nav').getBoundingClientRect().bottom,
+      controls: document.querySelector('.masthead-meta').getBoundingClientRect().top,
+    }));
+    expect(order.nav).toBeLessThanOrEqual(order.controls + 1);
+  }
   const skip = page.locator('.skip-link');
   // A dismissed notice may intentionally restore focus to main. Otherwise
   // exercise the natural first Tab from the initial document.
@@ -228,5 +240,11 @@ test('privacy route stays bilingual, with language-specific navigation and no re
   expect(href.searchParams.get('lang')).toBe('es');
   await back.click();
   await dismiss(page);
+  await confirm(page, 'es', 'overview');
+  await page.goBack();
+  await expect(page.locator('.privacy-shell')).toBeVisible();
+  expect(new URL(page.url()).searchParams.get('lang')).toBe('es');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'es');
+  await page.goForward();
   await confirm(page, 'es', 'overview');
 });

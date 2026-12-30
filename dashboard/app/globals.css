@@ -4270,9 +4270,9 @@ a {
 @media (max-width:680px) {
  .site-shell { padding-left:max(16px,env(safe-area-inset-left)); padding-right:max(16px,env(safe-area-inset-right)); }
  .masthead .wordmark { grid-column:1; grid-row:1; }
- .masthead-meta { grid-column:1; grid-row:2; }
+ .masthead-meta { grid-column:1; grid-row:3; }
  .masthead .date-chip { display:inline-flex; font-size:.75rem; }
- .masthead nav { grid-row:3; margin-inline:0; }
+ .masthead nav { grid-row:2; margin-inline:0; }
 }
 
 
@@ -4860,3 +4860,17 @@ main .view-heading h1, .view-heading p, .view-heading > div, .priority-card, .he
 .privacy-language-links { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; }
 .privacy-language-links a, .privacy-header > a { display: inline-flex; align-items: center; min-height: 44px; padding-inline: .5rem; }
 .privacy-language-links a[aria-current="page"] { text-decoration: underline; text-underline-offset: .25em; }
+/* Privacy documents contain long literal keys and bilingual words; allow them to reflow. */
+.privacy-shell { min-width: 0; overflow-wrap: anywhere; }
+.privacy-header > *, .privacy-language, .privacy-language section, .privacy-clear-control > * { min-width: 0; }
+.privacy-language ul { grid-template-columns: minmax(0, 1fr); min-width: 0; }
+.privacy-language code { white-space: normal; overflow-wrap: anywhere; }
+.privacy-language-links a { min-width: 44px; }
+@media (max-width: 980px) {
+  .privacy-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 680px) {
+  .privacy-clear-control { grid-template-columns: minmax(0, 1fr); }
+  .privacy-intro h1 { font-size: clamp(2rem, 10vw, 4.6rem); line-height: 1.04; hyphens: auto; }
+  .privacy-language { padding: clamp(14px, 5vw, 22px); }
+}
