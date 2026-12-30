@@ -6,6 +6,8 @@
 
 CyberDailyLog permite priorizar avisos públicos de vulnerabilidades, consultar la procedencia de los datos y comprobar la fiabilidad de los cierres diarios. No es un SIEM, un escáner de equipos ni una plataforma de explotación.
 
+[Atribución y condiciones de reutilización](docs/privacy-and-copyright.es.md) · [Avisos de terceros](docs/third-party-notices.md)
+
 ## Empieza aquí
 
 | Quiero… | Dónde empezar |
@@ -157,4 +159,4 @@ GHSA y el SLO histórico Python no forman parte del alcance de cierre nativo act
 
 CyberDailyLog mantiene separados los datos estructurados, el contexto de analistas y la conversación comunitaria. No ejecuta exploits, descarga malware, elude controles de acceso ni imprime credenciales.
 
-[Metodología CTI (EN)](docs/cti-reliability.md) · [Metodología de puntuación (EN)](docs/scoring-methodology.md) · [Privacidad y derechos (EN)](docs/privacy-and-copyright.md) · [Contribuir (EN)](CONTRIBUTING.md).
+[Metodología CTI (EN)](docs/cti-reliability.md) · [Metodología de puntuación (EN)](docs/scoring-methodology.md) · [Privacidad y derechos](docs/privacy-and-copyright.es.md) · [Contribuir (EN)](CONTRIBUTING.md).
