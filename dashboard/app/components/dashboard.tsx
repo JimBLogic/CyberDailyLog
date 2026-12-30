@@ -9,6 +9,7 @@ import { coreSourcesComplete } from "@/lib/sites-daily";
 import { NativeHistory } from "./native-history";
 import { ChangeLog, sameEdition, share, inQueue, kevAvailable, percent, TriageQueues, type Queue } from "./native-triage";
 import { NativeMethodology } from "./native-methodology";
+import { SourceAttribution } from "./source-attribution";
 import { NativeLongitudinalPanel } from "./native-longitudinal-panel";
 import { NativeEvidencePanel } from "./native-evidence-panel";
 import { OperationalStatus, CtiHistory } from "./operational-status";
@@ -842,7 +843,6 @@ function Icon({
     | "download"
     | "external"
     | "filter"
-    | "github"
     | "pulse"
     | "refresh"
     | "search"
@@ -874,9 +874,6 @@ function Icon({
     ),
     external: <path d="M14 4h6v6m0-6L10 14M8 6H4v14h14v-4" />,
     filter: <path d="M4 6h16M7 12h10m-7 6h4" />,
-    github: (
-      <path d="M12 2a10 10 0 0 0-3.16 19.49c.5.09.68-.22.68-.48v-1.69c-2.78.6-3.37-1.18-3.37-1.18-.46-1.15-1.11-1.46-1.11-1.46-.91-.62.07-.61.07-.61 1 .07 1.53 1.03 1.53 1.03.9 1.53 2.35 1.09 2.92.83.09-.65.35-1.09.64-1.34-2.22-.25-4.56-1.11-4.56-4.94 0-1.09.39-1.98 1.03-2.68-.1-.25-.45-1.27.1-2.64 0 0 .84-.27 2.75 1.02A9.6 9.6 0 0 1 12 7.01c.85 0 1.71.11 2.51.34 1.91-1.29 2.75-1.02 2.75-1.02.55 1.37.2 2.39.1 2.64.64.7 1.03 1.59 1.03 2.68 0 3.84-2.34 4.68-4.57 4.93.36.31.68.92.68 1.85v2.75c0 .27.18.58.69.48A10 10 0 0 0 12 2Z" />
-    ),
     pulse: <path d="M3 12h4l2-7 4 14 2-7h6" />,
     refresh: (
       <>
@@ -900,7 +897,7 @@ function Icon({
       width={size}
       height={size}
       viewBox="0 0 24 24"
-      fill={name === "github" ? "currentColor" : "none"}
+      fill="none"
       stroke="currentColor"
       strokeWidth="1.8"
       strokeLinecap="round"
@@ -2121,7 +2118,7 @@ function MethodologyView({
           <p>{t.methodIntro}</p>
         </div>
         <a className="button primary compact" href={data.repositoryUrl} target="_blank" rel="noreferrer">
-          <Icon name="github" size={18} /> {t.repo}
+          <Icon name="external" size={18} /> {t.repo}
         </a>
       </div>
       <div className="method-phases">
@@ -2455,7 +2452,7 @@ python -m cyberdailylog.portfolio_feed \\
           </section>
         </div>
         <a href={data.repositoryUrl} target="_blank" rel="noreferrer">
-          {copy.currentSource} <Icon name="github" size={16} />
+          {copy.currentSource} <Icon name="external" size={16} />
         </a>
       </article>
     </section>
@@ -2864,6 +2861,7 @@ export function Dashboard({ initialData, renderedAt }: { initialData: DashboardD
       </header>
 
       <main id="main-content" ref={contentRef} tabIndex={-1}>
+      <SourceAttribution language={language} native={native} />
       {notice ? <div className="toast" role="status">{notice}</div> : null}
 
       {native && (sitesFreshness(data,clock??renderedAt)!=="current" || data.pipelineStatus!=="operational") &&
@@ -2964,7 +2962,7 @@ export function Dashboard({ initialData, renderedAt }: { initialData: DashboardD
             {t.clearPreferences}
           </button>
           <a href={data.repositoryUrl} target="_blank" rel="noreferrer">
-            <Icon name="github" size={16} /> JimBLogic/CyberDailyLog
+            <Icon name="external" size={16} /> JimBLogic/CyberDailyLog
           </a>
         </nav>
       </footer>
