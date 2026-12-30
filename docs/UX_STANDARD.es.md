@@ -17,7 +17,7 @@ Los objetivos se apoyan en [WCAG 2.2](https://www.w3.org/TR/WCAG22/), [contraste
 
 ## Control de publicación CDL
 
-1. Conservar los contratos de puntuación, fuentes, histórico, ingesta y automatización. Utilizar instantáneas de solo lectura mediante GET; nunca forzar actualizaciones ni recopilaciones para superar una prueba.
+1. Conservar los contratos de puntuación, fuentes, histórico, ingesta y automatización. Utilizar las rutas GET documentadas de solo lectura (`/api/dashboard`, `/api/health`, `/api/reliability`, `/api/longitudinal`, `/api/daily`); nunca forzar actualizaciones ni recopilaciones para superar una prueba. La ruta de recopilación no es un objetivo de prueba de solo lectura.
 2. Ejecutar compilación con dependencias fijadas, pruebas, lint, tipos y validación del artefacto. [Contrato operativo del panel (EN)](../dashboard/README.md).
 3. Reproducir estados vacío, retenido, incompleto y poblado con datos de prueba; ejecutar [la matriz de navegador opcional (EN)](../qa/mobile/README.md). Medir dimensiones reales, foco y capturas; documentar los bloqueos del entorno.
 4. Verificar el espejo exacto Sites/GitHub y la conservación del histórico. CI verde no equivale a pruebas físicas ni a garantizar todos los criterios de accesibilidad.

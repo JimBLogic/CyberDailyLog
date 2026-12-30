@@ -17,7 +17,7 @@ The accessibility targets are informed by [WCAG 2.2](https://www.w3.org/TR/WCAG2
 
 ## CDL release gate
 
-1. Preserve every scoring, source, historical, ingestion and automation contract. Use read-only GET snapshots as evidence; never force refreshes or collections to make a test pass.
+1. Preserve every scoring, source, historical, ingestion and automation contract. Use documented read-only GET snapshots (`/api/dashboard`, `/api/health`, `/api/reliability`, `/api/longitudinal`, `/api/daily`); never force refreshes or collection to make a test pass. The collection endpoint is not a read-only test target.
 2. Run locked dashboard build, tests, lint, types and artifact validation. [Dashboard operating contract](../dashboard/README.md).
 3. Reproduce the empty, retained, incomplete and populated states using fixtures, then run [the opt-in browser matrix](../qa/mobile/README.md). Check actual viewport/target dimensions, focus and screenshots; report environment blockers separately.
 4. Verify the exact Sites/GitHub source mirror and unchanged historical records. A successful CI run is not physical-device testing or a guarantee of all accessibility criteria.

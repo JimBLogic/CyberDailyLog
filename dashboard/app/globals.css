@@ -4828,3 +4828,24 @@ main .view-heading h1, .view-heading p, .view-heading > div, .priority-card, .he
 [data-native-triage] .icon-button { min-width: 44px; min-height: 44px; }
 [data-native-triage] .overview-view { padding-top: .75rem; }
 [data-native-triage] .native-first-brief { margin-block: .5rem 1.1rem; }
+[data-native-triage] .severity-marker .native-marker-priority small {
+  display: block;
+  margin: 0 0 .25rem;
+  font: 700 .75rem/1.2 var(--font-sans, system-ui, sans-serif);
+  letter-spacing: 0;
+}
+@media (max-width: 680px) {
+  .native-first-counts dt { font-size: .875rem; }
+}
+@media (max-width: 360px) {
+  .native-first-links { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
+  .native-first-links button { padding-inline: .5rem; }
+}
+[data-native-triage] .dialog-kev-scope {
+  display: block;
+  margin-top: .25rem;
+  color: var(--warning-ink);
+  font-size: .85rem;
+  font-weight: 600;
+  line-height: 1.35;
+}

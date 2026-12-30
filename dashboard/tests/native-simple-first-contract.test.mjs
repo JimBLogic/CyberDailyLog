@@ -234,7 +234,8 @@ test("review queues keep exploitation separate from critical severity and preser
     assert.deepEqual(queueButtons(fixture(), language).map(button => button.props.children[0].props.children), [2, 1, 4]);
     const noKev = { ...fixture(), sourceHealth: [source("official_nvd_backup")] };
     const unverified = render(noKev, language);
-    assert.ok(unverified.includes(language === "es" ? "KEV sin verificar" : "KEV unverified"));
+    assert.ok(unverified.includes(language === "es" ? "KEV sin verificar · ver muestra" : "KEV unverified · view sample"));
+    assert.ok(unverified.includes(language === "es" ? "Señales de explotación en la muestra" : "Exploitation signals in sample"));
     assert.ok(unverified.includes(language === "es" ? "Núcleo incompleto" : "Incomplete core"));
     const buttons = queueButtons(noKev, language);
     assert.equal(buttons[0].props.disabled, false, "known exploitation still remains visible and actionable");
@@ -245,6 +246,8 @@ test("review queues keep exploitation separate from critical severity and preser
     const emptyButtons = queueButtons(noKnown, language);
     assert.equal(emptyButtons[0].props.disabled, true);
     assert.equal(emptyButtons[0].props.children[0].props.children, "—", "unknown is not zero exploitation");
+    const undetermined = render(noKnown, language);
+    assert.ok(undetermined.includes(language === "es" ? "No se puede determinar la cola" : "Queue cannot be determined"));
   }
 });
 

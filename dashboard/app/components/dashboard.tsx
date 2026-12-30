@@ -1885,7 +1885,7 @@ function VulnerabilityList({
               <Icon name="star" size={18} />
             </button>
             <div className={`severity-marker ${severityClass(item.severity)}`}>
-              <span>{item.priorityScore.toFixed(1)}</span>
+              <span className={data.dataMode === "sites-native" ? "native-marker-priority" : undefined}>{data.dataMode === "sites-native" && <small>{language === "es" ? "Prioridad" : "Priority"}</small>}{item.priorityScore.toFixed(1)}</span>
               <small>{data.dataMode === "sites-native" ? "CVSS · " : ""}{severityLabel(item.severity, language)}</small>
             </div>
             <button className="vulnerability-main" aria-label={`${t.details}: ${item.id} — ${item.title}`} onClick={() => onOpen(item)}>
@@ -2576,7 +2576,8 @@ function DetailDialog({
           </div>
           <div>
             <span>CISA KEV</span>
-            <strong>{item.cisaKev ? t.yes : native ? (kevChecked ? (language === "es" ? "No constaba en esta edición" : "Not listed in this edition") : (language === "es" ? "Sin verificar" : "Unverified")) : "—"}</strong>
+            <strong>{item.cisaKev ? (native ? (language === "es" ? "Sí · en esta edición" : "Yes · in this edition") : t.yes) : native ? (kevChecked ? (language === "es" ? "No constaba en esta edición" : "Not listed in this edition") : (language === "es" ? "Sin verificar" : "Unverified")) : "—"}</strong>
+            {native && item.cisaKev && !kevChecked && <small className="dialog-kev-scope">{language === "es" ? "KEV sin verificar en el último intento" : "KEV unverified in latest attempt"}</small>}
           </div>
         </div>
         <div className="dialog-body">

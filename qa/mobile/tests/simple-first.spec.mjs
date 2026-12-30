@@ -131,6 +131,10 @@ test('published Simple-first workflow: bilingual, keyboard, touch and defensive 
   await expect(brief).toBeVisible();
   expect(await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches)).toBe(true);
   await expect(page.locator('meta[name="viewport"]')).toHaveAttribute('content', /width=device-width/);
+  const touch = info.project.use.viewport.width <= 768;
+  const touchPoints = await page.evaluate(() => navigator.maxTouchPoints);
+  if (touch) expect(touchPoints, 'mobile profiles must emulate touch').toBeGreaterThan(0);
+  else expect(touchPoints, 'desktop profiles use no touch emulation').toBe(0);
 
   const notice = page.locator('.service-notice-dialog[open]');
   if (await notice.count()) await notice.getByRole('button', { name: 'Cerrar avisos', exact: true }).click();
@@ -217,17 +221,32 @@ test('published Simple-first workflow: bilingual, keyboard, touch and defensive 
       await sizeAudit(page, '.vulnerability-row .watch-button, .vulnerability-row .vulnerability-main', locale + ' CVE controls');
       await expect(watch).toHaveAttribute('aria-pressed', 'false');
       try {
-        await watch.click();
+        if (touch) await watch.tap(); else await watch.click();
         await expect(watch).toHaveAttribute('aria-pressed', 'true');
       } finally {
-        if (await watch.getAttribute('aria-pressed') === 'true') await watch.click();
+        if (await watch.getAttribute('aria-pressed') === 'true') {
+          if (touch) await watch.tap(); else await watch.click();
+        }
       }
       await expect(watch).toHaveAttribute('aria-pressed', 'false');
+      const detailId = (await first.locator('.vulnerability-id').textContent()).trim();
+      const expectedDetail = snapshot.vulnerabilities.find(item => item.id === detailId);
+      expect(expectedDetail, 'opened detail belongs to the saved sample').toBeTruthy();
       const detail = first.locator('.vulnerability-main');
       await byKeyboard(page, detail);
       const dialog = page.locator('dialog.detail-dialog');
       await expect(dialog).toBeVisible();
       await expect(dialog.getByRole('heading', { level: 2 })).toBeVisible();
+      const kevStatus = dialog.locator('.dialog-scoreline > div:last-child strong');
+      if (expectedDetail.cisaKev) {
+        await expect(kevStatus).toHaveText(locale === 'es' ? 'Sí · en esta edición' : 'Yes · in this edition');
+      } else {
+        const kevSource = snapshot.sourceHealth.filter(source => source.source === 'official_cisa_backup');
+        const verified = kevSource.length === 1 && kevSource[0].status === 'healthy';
+        await expect(kevStatus).toHaveText(verified
+          ? (locale === 'es' ? 'No constaba en esta edición' : 'Not listed in this edition')
+          : (locale === 'es' ? 'Sin verificar' : 'Unverified'));
+      }
       await layout(page, info, locale + '-detail');
       await page.keyboard.press('Tab');
       expect(await dialog.evaluate(el => el.contains(document.activeElement))).toBe(true);

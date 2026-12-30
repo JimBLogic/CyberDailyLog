@@ -36,11 +36,12 @@ jobs:
       - name: Install locked test dependencies
         run: npm ci --ignore-scripts
       - name: Install Chromium and system dependencies
+        id: chromium
         run: npx --no-install playwright install --with-deps chromium
       - name: Test published Site with touch and mobile viewports
         run: npm test
       - name: Run opt-in Simple-first browser matrix
-        if: ${{ (github.event_name == 'workflow_dispatch' && inputs.simple_first) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[simple-first-qa]')) }}
+        if: ${{ !cancelled() && steps.chromium.outcome == 'success' && ((github.event_name == 'workflow_dispatch' && inputs.simple_first) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[simple-first-qa]'))) }}
         run: npx --no-install playwright test --config playwright.simple-first.config.mjs
       - name: Preserve screenshots and reports, including failures
         if: always()
