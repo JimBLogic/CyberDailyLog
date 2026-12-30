@@ -1,10 +1,55 @@
 import { test, expect } from '@playwright/test';
 
+// Each journey gets a fresh browser context with its own network evidence.
+// Restrict the gate to first-party executable/style resources, not external links,
+// provider responses or optional fonts. Never retry a failed initial navigation.
+const assetEvidence = new WeakMap();
+const siteHosts = new Set([
+  'cyberdailylog.jimblogic.chatgpt.site',
+  'cyberdaily.jimblogic.chatgpt.site',
+]);
+function criticalAsset(request) {
+  const url = new URL(request.url());
+  const type = request.resourceType();
+  if (siteHosts.has(url.hostname) && ['script', 'stylesheet'].includes(type)) {
+    return { type, path: url.pathname };
+  }
+  return null;
+}
+
+test.afterEach(async ({ page }, info) => {
+  const evidence = assetEvidence.get(page);
+  if (!evidence) return;
+  await info.attach('first-party-assets', {
+    body: JSON.stringify(evidence),
+    contentType: 'application/json',
+  });
+  expect.soft(evidence.navigationType, 'first load must not be a reload').toBe('navigate');
+  expect.soft(evidence.loaded.some(asset => asset.type === 'script'), 'a first-party script loaded').toBe(true);
+  expect.soft(evidence.loaded.some(asset => asset.type === 'stylesheet'), 'a first-party stylesheet loaded').toBe(true);
+  expect.soft(evidence.failed, 'first-party scripts/styles must load without failures').toEqual([]);
+  assetEvidence.delete(page);
+});
+
 test('public mobile journey: layout, touch navigation, search, detail, recovery', async ({ page }, info) => {
   const errors = [];
+  const evidence = { navigationType: null, loaded: [], failed: [] };
+  assetEvidence.set(page, evidence);
   page.on('pageerror', error => errors.push(error.message));
+  page.on('response', response => {
+    const asset = criticalAsset(response.request());
+    if (!asset) return;
+    const status = response.status();
+    if (status >= 400) evidence.failed.push({ ...asset, status });
+    else if (status < 300 || status === 304) evidence.loaded.push({ ...asset, status });
+  });
+  page.on('requestfailed', request => {
+    const asset = criticalAsset(request);
+    if (asset) evidence.failed.push({ ...asset, error: request.failure()?.errorText ?? 'network failure' });
+  });
   const response = await page.goto('/', { waitUntil: 'networkidle' });
   expect(response.status()).toBe(200);
+  evidence.navigationType = await page.evaluate(() => performance.getEntriesByType('navigation')[0]?.type ?? null);
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   await page.getByRole('button', { name: 'Español', exact: true }).tap();
   const theme = info.project.use.colorScheme;
