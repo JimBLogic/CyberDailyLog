@@ -10,14 +10,30 @@ CyberDailyLog permite priorizar avisos públicos de vulnerabilidades, consultar 
 
 ## Empieza aquí
 
-| Quiero… | Dónde empezar |
-| --- | --- |
-| Revisar la evidencia de hoy | [Panel en directo](https://cyberdailylog.jimblogic.chatgpt.site/) |
-| Comprobar el cierre diario | [Salud de las fuentes](https://cyberdailylog.jimblogic.chatgpt.site/api/health) · [Fiabilidad de 28 días](https://cyberdailylog.jimblogic.chatgpt.site/api/reliability) |
-| Entender la arquitectura | [Panel y arquitectura (EN)](docs/DASHBOARD.md) · [Contrato nativo](dashboard/README.md) |
-| Reproducir el histórico Python | [Datos archivados](#utilizar-los-datos-archivados-de-python) · [Pruebas offline](#ejecución-local) |
-| Consultar metodología y límites | [Contrato longitudinal (EN)](dashboard/docs/NATIVE_LONGITUDINAL.md) · [Catálogo de fuentes (EN)](docs/SOURCE_CATALOG.md) |
-| Contribuir | [Guía de contribución (EN)](CONTRIBUTING.md) |
+### Lectura simple · 1 minuto
+
+1. [Hoy / Triaje diario](https://cyberdailylog.jimblogic.chatgpt.site/) — la vista inicial muestra la fecha de recopilación, confirmación del archivo y salud de las fuentes.
+2. [Prioridades](https://cyberdailylog.jimblogic.chatgpt.site/#vulnerabilities) — revisa la explotación conocida y contrasta los productos y versiones afectados con tu inventario.
+3. Abre un aviso, consulta su fuente oficial y decide si te afecta.
+
+**Interpreta con cuidado:** una evidencia ausente significa desconocido, no cero ni seguridad. Los cambios comparan muestras archivadas, no todas las vulnerabilidades. Una salida de la muestra no implica resolución.
+
+<picture>
+  <source media="(max-width: 979px)" srcset="docs/media/simple-advanced.compact.es.svg">
+  <img src="docs/media/simple-advanced.es.svg" alt="1 · Fecha, cierre y fuentes. 2 · Prioridades que revisar. 3 · Cambios de la selección. Gráficos e histórico. Método, fuentes y límites. Consulta de evidencia">
+</picture>
+
+*Guía conceptual original, no una captura ni medición real.*
+
+### Avanzado · verifica la evidencia
+
+Abre **Avanzado · gráficos, histórico y mediciones** en la portada para explorar las evidencias detalladas o accede directamente a estas vistas:
+
+- [Fuentes y cobertura](https://cyberdailylog.jimblogic.chatgpt.site/#sources) · [Metodología](https://cyberdailylog.jimblogic.chatgpt.site/#methodology) · [Histórico y proyecto](https://cyberdailylog.jimblogic.chatgpt.site/#engineering).
+- [Salud de las fuentes](https://cyberdailylog.jimblogic.chatgpt.site/api/health) · [Evidencia archivada de 28 días](https://cyberdailylog.jimblogic.chatgpt.site/api/reliability) · [Contrato longitudinal (EN)](dashboard/docs/NATIVE_LONGITUDINAL.md).
+- [Edición actual](#edición-actual-nativa-de-sites) · [Arquitectura (EN)](docs/DASHBOARD.md) · [Contrato nativo (EN)](dashboard/README.md) · [Catálogo de fuentes (EN)](docs/SOURCE_CATALOG.md) · [Histórico Python](#utilizar-los-datos-archivados-de-python) · [Pruebas offline](#ejecución-local) · [Contribuir (EN)](CONTRIBUTING.md).
+
+[Estándar de diseño y validación UX](docs/UX_STANDARD.es.md)
 
 ## Dos vías de evidencia distintas
 
@@ -160,3 +176,11 @@ GHSA y el SLO histórico Python no forman parte del alcance de cierre nativo act
 CyberDailyLog mantiene separados los datos estructurados, el contexto de analistas y la conversación comunitaria. No ejecuta exploits, descarga malware, elude controles de acceso ni imprime credenciales.
 
 [Metodología CTI (EN)](docs/cti-reliability.md) · [Metodología de puntuación (EN)](docs/scoring-methodology.md) · [Privacidad y derechos](docs/privacy-and-copyright.es.md) · [Contribuir (EN)](CONTRIBUTING.md).
+
+## Proyectos de aprendizaje relacionados
+
+Estos proyectos cumplen funciones distintas; CyberDailyLog no los escanea ni monitoriza directamente.
+
+- [Windows Personal Security](https://github.com/JimBLogic/windows-personal-security) — comprobaciones cotidianas de seguridad del dispositivo.
+- [Defensive Homelab Blue Team](https://github.com/JimBLogic/defensive-homelab-blue-team) — monitorización local y práctica de respuesta, con pruebas operativas pendientes.
+- [Portfolio de JimBLogic](https://jimblogic.github.io/) — proyectos y evidencias en un contexto profesional.
