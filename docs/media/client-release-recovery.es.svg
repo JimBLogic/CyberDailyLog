@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="740" viewBox="0 0 480 740" role="img" aria-labelledby="title desc" xml:lang="es">
+<title id="title">CyberDailyLog · recuperación entre versiones</title>
+<desc id="desc">Observado tras v74: un módulo antiguo de v73 intentó cargar una dependencia anterior que devolvió HTTP 404. La página quedó en blanco; una recarga manual recuperó la interfaz. v75 sirve seis archivos públicos del cliente conservados, 426.831 bytes en total; ambos alias devolvieron HTTP 200 con bytes idénticos. Si falla la carga de un módulo local, se ofrece recargar manualmente. Ocho casos sintéticos superados; no garantiza todos los navegadores o rutas de entrega.</desc>
+<rect width="480" height="740" rx="16" fill="#f3f0e9"/>
+<text x="24" y="38" font-family="Arial,Helvetica,sans-serif" font-size="27" font-weight="750" fill="#14233e">CyberDailyLog</text>
+<text x="24" y="78" font-family="Arial,Helvetica,sans-serif" font-size="24" font-weight="750" fill="#14233e">Por qué se vio la página en blanco</text>
+<rect x="18" y="103" width="444" height="247" rx="14" fill="#fff" stroke="#9b3b20" stroke-width="2"/>
+<text x="34" y="136" font-family="Arial,Helvetica,sans-serif" font-size="21" font-weight="750" fill="#9b3b20">v74 · INCIDENCIA OBSERVADA</text>
+<text x="34" y="175" font-family="Arial,Helvetica,sans-serif" font-size="22" font-weight="650" fill="#14233e">Módulo antiguo del cliente v73</text>
+<path d="M42 183v18m-5-5 5 5 5-5" stroke="#9b3b20" stroke-width="2" fill="none"/>
+<text x="34" y="231" font-family="Arial,Helvetica,sans-serif" font-size="22" font-weight="650" fill="#14233e">Dependencia ausente · HTTP 404</text>
+<path d="M42 239v18m-5-5 5 5 5-5" stroke="#9b3b20" stroke-width="2" fill="none"/>
+<text x="34" y="287" font-family="Arial,Helvetica,sans-serif" font-size="22" font-weight="700" fill="#14233e">Página en blanco</text>
+<text x="34" y="327" font-family="Arial,Helvetica,sans-serif" font-size="21" font-weight="600" fill="#14233e">Una recarga manual recuperó la UI</text>
+<rect x="18" y="366" width="444" height="163" rx="14" fill="#14233e"/>
+<text x="34" y="399" font-family="Arial,Helvetica,sans-serif" font-size="20" font-weight="750" fill="#a8bfff">v75 · CONSERVACIÓN VERIFICADA</text>
+<text x="34" y="440" font-family="Arial,Helvetica,sans-serif" font-size="22" font-weight="650" fill="#fff">6 archivos públicos conservados</text>
+<text x="34" y="475" font-family="Arial,Helvetica,sans-serif" font-size="22" font-weight="650" fill="#fff">426.831 bytes · dos alias</text>
+<text x="34" y="510" font-family="Arial,Helvetica,sans-serif" font-size="22" font-weight="650" fill="#fff">HTTP 200 · bytes idénticos</text>
+<rect x="18" y="545" width="444" height="145" rx="14" fill="#fff" stroke="#1747d1" stroke-width="2"/>
+<text x="34" y="577" font-family="Arial,Helvetica,sans-serif" font-size="23" font-weight="750" fill="#1747d1">Opción de recuperación manual</text>
+<text x="34" y="617" font-family="Arial,Helvetica,sans-serif" font-size="22" font-weight="600" fill="#14233e">Solo si falla un módulo local</text>
+<text x="34" y="655" font-family="Arial,Helvetica,sans-serif" font-size="22" font-weight="600" fill="#14233e">8/8 casos sintéticos superados</text>
+<text x="24" y="720" font-family="Arial,Helvetica,sans-serif" font-size="22" font-weight="650" fill="#344463">No es una garantía universal.</text>
+</svg>

@@ -12,7 +12,8 @@ const require = createRequire(resolve(checkout,'package.json'));
 const ts = require('typescript');
 const {Miniflare} = require('miniflare');
 const root = resolve(checkout,'dist/server'), client = resolve(checkout,'dist/client');
-const modules=Object.fromEntries(await Promise.all((await readdir(root,{recursive:true})).filter(n=>n.endsWith('.js')).map(async n=>[n.split(sep).join('/'),{type:'esm',contents:await readFile(resolve(root,n),'utf8')}])));
+const previousServer = process.env.CDL_QA_PREVIOUS_SERVER ? resolve(process.env.CDL_QA_PREVIOUS_SERVER) : null;
+if(previousServer===root)throw new Error('Previous Worker must be a distinct compiled server directory');
 const daily={exports:{},Intl,Date};
 vm.runInNewContext(ts.transpileModule(await readFile(resolve(checkout,'lib/sites-daily.ts'),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText,daily);
 const native={exports:{},Intl,Date,crypto:webcrypto,require:name=>name==='./sites-daily'?daily.exports:{}};
@@ -29,16 +30,32 @@ function edition(window, previous=false) {
  data.nativeDaily=daily.exports.dailyRecord(null,{run_id:previous?'synthetic-prior':'synthetic-run',trigger:'http',started_at:when,finished_at:when,outcome:'partial',recovered_from:null,publication_id:null},true,now);
  return data;
 }
-let blockedOutbound=0;
-const mf=new Miniflare({host:'127.0.0.1',port:0,cf:false,enableDevRegistry:false,telemetry:{enabled:false},workers:[{config:{name:'cdl-ui-local-fixture',env:{BUCKET:{type:'r2',name:'local-fixture-only'}},compatibilityDate:'2026-10-16',compatibilityFlags:['nodejs_compat'],manifest:{mainModule:'index.js',modulesRoot:root,modules}},dev:{outboundService:{type:'fetcher',handler:async request=>{blockedOutbound++; console.error('FORBIDDEN: local Worker attempted outbound network'); throw new Error('Offline UI fixture prohibits every upstream request');}}}}]});
-const bucket=await mf.getR2Bucket('BUCKET');
+async function makeWorker(serverRoot,label){
+ const modules=Object.fromEntries(await Promise.all((await readdir(serverRoot,{recursive:true})).filter(n=>n.endsWith('.js')).map(async n=>[n.split(sep).join('/'),{type:'esm',contents:await readFile(resolve(serverRoot,n),'utf8')}])));
+ const state={blockedOutbound:0,htmlRequests:0};
+ const mf=new Miniflare({host:'127.0.0.1',port:0,cf:false,enableDevRegistry:false,telemetry:{enabled:false},workers:[{config:{name:'cdl-ui-'+label,env:{BUCKET:{type:'r2',name:'local-fixture-'+label}},compatibilityDate:'2026-10-16',compatibilityFlags:['nodejs_compat'],manifest:{mainModule:'index.js',modulesRoot:serverRoot,modules}},dev:{outboundService:{type:'fetcher',handler:async ()=>{
+  state.blockedOutbound++;
+  console.error('FORBIDDEN: local Worker attempted outbound network');
+  throw new Error('Offline UI fixture prohibits every upstream request');
+ }}}}]});
+ return {mf,bucket:await mf.getR2Bucket('BUCKET'),state};
+}
+const active=await makeWorker(root,'current');
+const historical=previousServer?await makeWorker(previousServer,'previous'):null;
+const workers=historical?[active,historical]:[active];
 const data=edition(target), previous=edition(previousWindow,true);
 const seeded=new Map([
  ['cyberdailylog/native/daily/'+target.date+'.json',JSON.stringify(data)],
  ['cyberdailylog/native/daily/'+previousWindow.date+'.json',JSON.stringify(previous)],
  ['cyberdailylog/native/state-v1.json',JSON.stringify({data,expiresAt:Date.parse(target.scheduledFor)+900000})],
 ]);
-for(const [key,value] of seeded)await bucket.put(key,value);
+for(const worker of workers)for(const [key,value] of seeded)await worker.bucket.put(key,value);
+async function readback(worker){
+ const final=await worker.bucket.list();assert.deepEqual(final.objects.map(x=>x.key).sort(),[...seeded.keys()].sort());
+ for(const[key,value] of seeded)assert.equal(await (await worker.bucket.get(key)).text(),value);
+ assert.equal(worker.state.blockedOutbound,0,'unexpected outbound attempts');
+ return {storedObjects:seeded.size,bytesUnchanged:true,blockedOutbound:worker.state.blockedOutbound};
+}
 const contentTypes={'.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.woff2':'font/woff2','.woff':'font/woff','.svg':'image/svg+xml','.webp':'image/webp','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.ico':'image/x-icon','.txt':'text/plain; charset=utf-8'};
 const origin='http://127.0.0.1:4173';
 const server=createServer(async(request,response)=>{
@@ -50,10 +67,9 @@ const server=createServer(async(request,response)=>{
    response.writeHead(403).end('Offline fixture: blocked endpoint');return;
  }
  if(url.pathname==='/__fixture-check'){
-   const final=await bucket.list();assert.deepEqual(final.objects.map(x=>x.key).sort(),[...seeded.keys()].sort());
-   for(const[key,value] of seeded)assert.equal(await (await bucket.get(key)).text(),value);
-   assert.equal(blockedOutbound,0,'unexpected outbound attempts');
-   response.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify({synthetic:true,storedObjects:seeded.size,bytesUnchanged:true,blockedOutbound}));
+   const report={synthetic:true,...await readback(active)};
+   if(historical)report.previousWorker={...await readback(historical),htmlRequests:historical.state.htmlRequests};
+   response.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify(report));
    return;
  }
  const local=resolve(client,'.'+url.pathname);
@@ -70,8 +86,17 @@ const server=createServer(async(request,response)=>{
  }
  const headers=new Headers();
  for(const [name,value] of Object.entries(request.headers))if(value!==undefined&&!['host','connection','accept-encoding'].includes(name))headers.set(name,Array.isArray(value)?value.join(', '):value);
- const result=await mf.dispatchFetch(url.href,{method:request.method,headers});
+ // An explicit harness-only switch selects the previous Worker for an HTML
+ // document GET at root. RSC/other requests and every API use current only.
+ const previousDocument=historical && request.method==='GET' && url.pathname==='/' &&
+  url.searchParams.getAll('qa_previous').length===1 && url.searchParams.get('qa_previous')==='1' &&
+  headers.get('accept')?.includes('text/html') && !headers.has('rsc') && !url.searchParams.has('_rsc');
+ const chosen=previousDocument?historical:active;
+ if(previousDocument)chosen.state.htmlRequests++;
+ const result=await chosen.mf.dispatchFetch(url.href,{method:request.method,headers});
  for(const [name,value] of result.headers)if(!['content-length','transfer-encoding','connection','content-encoding'].includes(name))response.setHeader(name,value);
+ response.setHeader('X-CDL-QA-SSR',previousDocument?'previous':'current');
+ if(previousDocument)response.setHeader('Cache-Control','no-store');
  response.writeHead(result.status); response.end(request.method==='HEAD'?undefined:Buffer.from(await result.arrayBuffer()));
  }catch(error){console.error(error.message);response.writeHead(500).end('Fixture server error');}
 });
@@ -82,10 +107,9 @@ async function stop() {
  if(stopping)return;stopping=true;
  await new Promise(resolve=>server.close(resolve));
  try{
- const final=await bucket.list();assert.deepEqual(final.objects.map(x=>x.key).sort(),[...seeded.keys()].sort());
- for(const[key,value] of seeded)assert.equal(await (await bucket.get(key)).text(),value);
+ for(const worker of workers)await readback(worker);
  console.log('PASS: all synthetic bucket objects unchanged');
  }catch(error){console.error(error.message);process.exitCode=1;}
- finally{await mf.dispose();}
+ finally{await Promise.all(workers.map(worker=>worker.mf.dispose()));}
 }
 process.on('SIGINT',stop);process.on('SIGTERM',stop);

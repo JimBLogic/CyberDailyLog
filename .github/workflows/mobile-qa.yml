@@ -6,6 +6,10 @@ name: Mobile published-site QA
         description: Run the opt-in Simple-first browser matrix after publication
         type: boolean
         default: false
+      retained_assets:
+        description: Run the pinned v73 rebuilt-versus-current client compatibility fixture
+        type: boolean
+        default: false
   pull_request:
     paths:
       - 'qa/mobile/**'
@@ -85,6 +89,25 @@ jobs:
         env:
           CDL_LOCAL_QA_MATRIX: module-recovery
         run: bash run-local-locale-qa.sh
+      - name: Rebuild pinned v73 dashboard for isolated compatibility
+        if: ${{ (github.event_name == 'pull_request' && github.head_ref == 'ui/camelot-v75-evidence') || (github.event_name == 'workflow_dispatch' && inputs.retained_assets) }}
+        working-directory: .
+        run: |
+          set -euo pipefail
+          prior="$RUNNER_TEMP/cdl-prior-v73"
+          mkdir -p "$prior"
+          git fetch --no-tags --depth 1 origin 599d2a2d4d1e3294058910d4b661ce2cbd7a2543
+          test "$(git rev-parse FETCH_HEAD)" = 599d2a2d4d1e3294058910d4b661ce2cbd7a2543
+          git archive FETCH_HEAD dashboard | tar -x -C "$prior"
+          (cd "$prior/dashboard" && npm ci && npm run build)
+          (cd dashboard && node scripts/retain-client-assets.mjs dist/client "$prior/dashboard/dist/client" > "$RUNNER_TEMP/cdl-rebuilt-retention.json")
+          printf 'CDL_QA_PREVIOUS_SERVER=%s\n' "$prior/dashboard/dist/server" >> "$GITHUB_ENV"
+      - name: Verify previous HTML with current retained client assets
+        if: ${{ (github.event_name == 'pull_request' && github.head_ref == 'ui/camelot-v75-evidence') || (github.event_name == 'workflow_dispatch' && inputs.retained_assets) }}
+        working-directory: qa/mobile
+        env:
+          CDL_LOCAL_QA_MATRIX: retained-assets
+        run: bash run-local-locale-qa.sh
       - name: Preserve local candidate QA evidence
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
@@ -95,5 +118,7 @@ jobs:
             qa/mobile/playwright-report/locale-navigation/
             qa/mobile/test-results/module-recovery/
             qa/mobile/playwright-report/module-recovery/
+            qa/mobile/test-results/retained-assets/
+            qa/mobile/playwright-report/retained-assets/
           retention-days: 14
           if-no-files-found: warn

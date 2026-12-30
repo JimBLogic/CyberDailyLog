@@ -35,6 +35,11 @@ browser_status=0
 case "${CDL_LOCAL_QA_MATRIX:-locale-navigation}" in
   locale-navigation) matrix_config=playwright.locale-navigation.config.mjs ;;
   module-recovery) matrix_config=playwright.module-recovery.config.mjs ;;
+  retained-assets)
+    if [[ -z "${CDL_QA_PREVIOUS_SERVER:-}" ]]; then
+      echo 'Missing verified previous dist/server; refusing two-version QA.' >&2; exit 2
+    fi
+    matrix_config=playwright.retained-assets.config.mjs ;;
   *) echo 'Unknown isolated QA matrix; refusing browser QA.' >&2; exit 2 ;;
 esac
 npx --no-install playwright test --config "$matrix_config" "$@" || browser_status=$?

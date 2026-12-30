@@ -2,7 +2,12 @@
 
 [English](client-release-compatibility.md) · [Proyecto](../README.es.md) · [Evidencia de v73](sites-release-2026-12-30-v73.es.md)
 
-**Estado: incidencia observada tras v74; mitigación propuesta para una versión futura.** Esta nota describe la entrega de la interfaz al navegador, no una vulnerabilidad en las fuentes de datos ni un fallo de la recopilación diaria.
+**Estado: incidencia observada tras v74; mitigación publicada y verificada en v75.** Esta nota describe la entrega de la interfaz al navegador, no una vulnerabilidad en las fuentes de datos ni un fallo de la recopilación diaria.
+
+
+![Incidencia y mitigación verificadas](media/client-release-recovery.es.svg)
+
+[Registro de publicación v75](sites-release-2026-12-30-v75.es.md) · [Manifiesto SHA-256 de archivos retenidos](client-retention-v75.json). La compatibilidad de todas las navegaciones antiguas no está demostrada.
 
 ## Qué se observó
 

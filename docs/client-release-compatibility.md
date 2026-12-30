@@ -2,7 +2,12 @@
 
 [Español](client-release-compatibility.es.md) · [Project](../README.md) · [v73 evidence](sites-release-2026-12-30-v73.md)
 
-**Status: incident observed after v74; mitigation proposed for a future release.** This note describes client delivery, not a vulnerability in the data sources or a failed daily collection.
+**Status: incident observed after v74; mitigation published and verified in v75.** This note describes client delivery, not a vulnerability in the data sources or a failed daily collection.
+
+
+![Observed incident and verified mitigation](media/client-release-recovery.en.svg)
+
+[v75 release evidence](sites-release-2026-12-30-v75.md) · [Retained-file SHA-256 manifest](client-retention-v75.json). Compatibility of every old navigation is not established.
 
 ## What was observed
 
