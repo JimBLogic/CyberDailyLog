@@ -20,6 +20,7 @@ This presentation/release-only correction addresses an actual first-load failure
 | Production data readback | All four read-only APIs, both aliases, before/after matched the same edition semantically; dashboard and longitudinal responses also byte-identical |
 | Live browser | First open of explicit Spanish methodology succeeded without reload. EN switch updated title and section; Today rendered the plain-language review and no recovery notice appeared |
 | Post-merge production browser | [12/12 standard mobile and 8/8 Simple-first journeys](https://github.com/JimBLogic/CyberDailyLog/actions/runs/52847635452), no retry; [post-merge CI 4/4](https://github.com/JimBLogic/CyberDailyLog/actions/runs/52847635443) |
+| Two-version isolated replay | [1/1 desktop Chromium journey](https://github.com/JimBLogic/CyberDailyLog/actions/runs/52848186665) using rebuilt pinned v73 GitHub source `599d2a2d` and current v75 build. One old SSR document, exact old index/dashboard response bytes served from retained current assets; Sources and ES switch worked without cross-version RSC, two three-object synthetic stores unchanged, zero outbound attempts. Original v73 archive was also locally hash-checked and served in a separate HTTP-only smoke. |
 
 [Retention SHA-256 record](client-retention-v75.json) · [Incident, exclusions and reproduction](client-release-compatibility.md) · [Browser QA instructions](../qa/mobile/README.md).
 

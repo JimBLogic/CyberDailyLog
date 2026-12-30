@@ -20,6 +20,7 @@ Esta corrección de presentación y publicación aborda un fallo de primera carg
 | Lectura de datos en producción | Cuatro API de solo lectura, ambos alias, antes/después con la misma edición y contenido semántico idéntico; panel y longitudinal iguales byte a byte |
 | Navegador en directo | Primera apertura de metodología en español sin recarga. Cambio a EN actualizó título y sección; Hoy mostró la lectura sencilla sin aviso de recuperación |
 | Navegador de producción tras fusión | [12/12 recorridos móviles y 8/8 de lectura simple](https://github.com/JimBLogic/CyberDailyLog/actions/runs/52847635452), sin reintentos; [CI posterior 4/4](https://github.com/JimBLogic/CyberDailyLog/actions/runs/52847635443) |
+| Prueba aislada con dos versiones | [1/1 recorrido Chromium de escritorio](https://github.com/JimBLogic/CyberDailyLog/actions/runs/52848186665), reconstruyendo la fuente fijada de v73 de GitHub `599d2a2d` y la compilación v75 actual. Un documento SSR antiguo, bytes exactos de los módulos antiguos servidos desde los archivos actuales retenidos; navegación a Fuentes y cambio a ES sin RSC entre versiones, dos almacenes ficticios de tres objetos intactos y cero intentos de conexión externa. El archivo v73 original también se comprobó localmente mediante SHA-256 y una prueba HTTP independiente. |
 
 [Registro SHA-256 de retención](client-retention-v75.json) · [Incidencia, exclusiones y reproducción](client-release-compatibility.es.md) · [Instrucciones de pruebas en navegador](../qa/mobile/README.es.md).
 
