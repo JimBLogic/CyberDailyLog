@@ -4638,3 +4638,164 @@ main .view-heading h1, .view-heading p, .view-heading > div, .priority-card, .he
 .native-longitudinal ul { padding-inline-start: 1.25rem; }
 .native-longitudinal li { margin-block: .5rem; }
 .native-longitudinal .button { max-width: 100%; white-space: normal; }
+
+/* Native simple brief: essential status and queues are visible; technical evidence
+   stays available in Advanced and the existing direct navigation. */
+.native-first-brief {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  margin: clamp(.85rem, 2vw, 1.6rem) 0;
+  padding: clamp(.875rem, 2vw, 1.6rem);
+  border: 1px solid var(--rule-dark);
+  border-top: 3px solid var(--blue);
+  border-radius: .5rem;
+  background: var(--paper-light);
+  color: var(--ink);
+}
+.native-first-heading h1 {
+  margin: .25rem 0 .45rem;
+  font: 400 clamp(1.9rem, 4vw, 3.4rem)/1.1 "Archivo Black", Impact, sans-serif;
+  letter-spacing: -.035em;
+}
+.native-first-heading p, .native-first-changes p {
+  margin: .35rem 0;
+  color: var(--body-muted);
+  font-size: .95rem;
+  line-height: 1.5;
+}
+.native-first-status, .native-first-counts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: .55rem;
+  margin: .875rem 0 0;
+}
+.native-first-status > div, .native-first-counts > div {
+  min-width: 0;
+  border: 1px solid var(--rule);
+  border-radius: .3rem;
+  padding: .65rem .75rem;
+  background: var(--paper);
+}
+.native-first-status dt, .native-first-counts dt {
+  color: var(--body-muted);
+  font-size: .85rem;
+  font-weight: 600;
+  line-height: 1.25;
+}
+.native-first-status dd, .native-first-counts dd { margin: .25rem 0 0; }
+.native-first-status strong { font-size: 1rem; line-height: 1.35; }
+.native-first-status small {
+  display: block;
+  margin-top: .2rem;
+  font-size: .85rem;
+  line-height: 1.4;
+  color: var(--body-muted);
+}
+.native-first-status [data-brief-status]:not([data-brief-status="current"]) strong,
+.native-first-status [data-brief-close="unverified"] strong { color: var(--warning-ink); }
+.native-first-brief .triage-queues { margin-top: .875rem; }
+.native-first-brief .triage-queues button { min-height: 44px; cursor: pointer; }
+.native-first-brief .triage-queues button:disabled { cursor: default; }
+.native-first-changes { margin-top: .875rem; padding-top: .875rem; border-top: 1px solid var(--rule); }
+.native-first-changes h2 { font-size: 1.15rem; line-height: 1.3; font-weight: 750; margin: 0 0 .4rem; }
+.native-first-counts { margin: .5rem 0; }
+.native-first-counts dd { font-size: 1.25rem; font-weight: 750; font-variant-numeric: tabular-nums; }
+.native-first-links { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .75rem; }
+.native-first-links button { min-height: 44px; white-space: normal; }
+.native-advanced-details { margin: 1rem 0; border-top: 1px solid var(--rule-dark); border-bottom: 1px solid var(--rule-dark); }
+.native-advanced-details > summary {
+  min-height: 44px;
+  padding: .75rem .4rem;
+  cursor: pointer;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--blue);
+  overflow-wrap: anywhere;
+}
+.native-overview-context .hero-copy h2 {
+  font: 400 clamp(1.75rem, 3vw, 3rem)/1.15 "Archivo Black", Impact, sans-serif;
+  margin: .65rem 0 1rem;
+  letter-spacing: -.035em;
+}
+/* Final native touch rules supersede the legacy 42px/nowrap 360px override.
+   Preserve the real KEV/deadline/exploitation indicators on narrow cards. */
+[data-native-triage] .masthead .language-toggle button,
+[data-native-triage] .masthead .refresh-button,
+[data-native-triage] .masthead .theme-toggle,
+[data-native-triage] .filter-bar .search-field input,
+[data-native-triage] .filter-bar .select-field select,
+[data-native-triage] .filter-bar .filter-toggle,
+[data-native-triage] .filter-bar .sort-group button,
+[data-native-triage] .watch-button,
+[data-native-triage] .reset-filters,
+[data-native-triage] .vulnerability-main {
+  min-height: 44px;
+}
+[data-native-triage] .masthead .language-toggle button,
+[data-native-triage] .masthead .refresh-button,
+[data-native-triage] .watch-button { min-width: 44px; }
+[data-native-triage] .filter-bar, [data-native-triage] .filter-bar > *,
+[data-native-triage] .filter-bar select { min-width: 0; max-width: 100%; }
+[data-native-triage] .native-first-brief :focus-visible,
+[data-native-triage] .native-advanced-details > summary:focus-visible {
+  outline: 3px solid var(--blue);
+  outline-offset: 3px;
+}
+@media (max-width: 680px) {
+  [data-native-triage] .masthead .masthead-meta { flex-wrap: wrap; justify-content: flex-start; }
+  [data-native-triage] .masthead .date-chip { min-width: 0; white-space: normal; }
+  .native-first-heading h1 { font-size: clamp(1.8rem, 7.5vw, 2.4rem); }
+  .native-first-status { grid-template-columns: 1fr; gap: .35rem; }
+  .native-first-status > div { padding: .45rem .6rem; }
+  .native-first-status dt { font-size: .825rem; }
+  .native-first-counts { gap: .3rem; }
+  .native-first-counts > div { padding: .55rem .35rem; }
+  .native-first-counts dt { font-size: .8rem; }
+  .native-first-brief .triage-queues button { padding: .6rem; gap: .55rem; }
+  .native-first-links button { flex: 1 1 8rem; min-width: 0; }
+  .native-overview-context .briefing-art { display: none; }
+  .native-overview-context .hero-copy { padding: 0; }
+  [data-native-triage] .vulnerability-row {
+    grid-template-columns: minmax(0, 1fr) 44px;
+    gap: .5rem .75rem;
+    align-items: start;
+  }
+  [data-native-triage] .vulnerability-row .watch-button {
+    position: static;
+    grid-column: 2;
+    grid-row: 1;
+    margin: 0;
+    align-self: start;
+  }
+  [data-native-triage] .vulnerability-row .severity-marker {
+    grid-column: 1;
+    grid-row: 1;
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: .55rem;
+    padding: .5rem;
+    min-height: 44px;
+    width: fit-content;
+    max-width: 100%;
+  }
+  [data-native-triage] .vulnerability-row .severity-marker small { margin: 0; }
+  [data-native-triage] .vulnerability-row .vulnerability-main {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    padding-right: 0;
+  }
+  [data-native-triage] .vulnerability-row .vulnerability-flags {
+    display: flex;
+    grid-column: 1 / -1;
+    grid-row: 3;
+    max-width: none;
+    flex-flow: row wrap;
+    justify-content: flex-start;
+    align-items: center;
+  }
+  [data-native-triage] .vulnerability-flags .flag { font-size: .8rem; white-space: normal; }
+}
+@media (forced-colors: active) {
+  [data-native-triage] .native-first-brief :focus-visible,
+  [data-native-triage] .native-advanced-details > summary:focus-visible { outline: 3px solid Highlight; }
+}
