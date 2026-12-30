@@ -98,6 +98,7 @@ function props(data, language, callbacks = {}) {
     data: deepFreeze(data), language, freshness: freshness.sitesFreshness(data, now),
     closeConfirmed: freshness.verifiedNativeClose(data), health: nativeHealthLabel(data, language),
     onReview: callbacks.onReview ?? (() => {}), onView: callbacks.onView ?? (() => {}),
+    onAdvanced: callbacks.onAdvanced ?? (() => {}),
   };
 }
 function render(data, language) {
@@ -135,6 +136,10 @@ test("fixed Madrid daylight-saving fixture distinguishes collection, archival cl
     assert.match(html, /<h1 id="daily-triage-title">/);
     assert.match(html, /data-brief-status="current"/);
     assert.match(html, /data-brief-close="verified"/);
+    assert.match(html, /data-brief-timing="on-time"/);
+    assert.ok(html.includes(language === "es" ? "Verificado · en plazo" : "Verified · on time"));
+    assert.ok(html.includes(language === "es" ? "Selección de hasta 160 CVE publicadas, no un escaneo" : "A selection of up to 160 published CVEs, not a scan"));
+    assert.ok(html.includes(language === "es" ? "sin dato, no cero" : "unavailable, not zero"));
     assert.equal((html.match(/\(Madrid\)/g) ?? []).length, 2);
     for (const label of copy[language]) assert.ok(html.includes(label), label);
   }
@@ -153,6 +158,8 @@ test("no mutable observation or malformed archive match fabricates a verified cl
     const html = render(data, language);
     assert.match(html, /data-brief-status="pending"/);
     assert.match(html, /data-brief-close="unverified"/);
+    assert.match(html, /data-brief-timing="unknown"/);
+    assert.doesNotMatch(html, /Verificado · en plazo|Verificado · fuera de plazo|Verified · on time|Verified · after deadline/);
     assert.ok(html.includes(language === "es" ? "La recopilación no acredita el cierre." : "Collection does not prove a close."));
   }
 });
@@ -209,7 +216,8 @@ test("verified and missing comparisons preserve dates, genuine zeros, scope and 
     const missing = render({ ...fixture(), nativeSampleComparison: undefined, nativeRuntime: { ...data.nativeRuntime, historyReadComplete: false } }, language);
     assert.match(missing, /data-brief-comparison="unavailable"/);
     assert.doesNotMatch(missing, /class="native-first-counts"/);
-    assert.match(missing, language === "es" ? /No sabemos si ha habido cambios|cambios son desconocidos/i : /changes are unknown/i);
+    assert.ok(missing.includes(language === "es" ? "No hay una comparación verificada disponible; los cambios son desconocidos." : "No verified comparison available; changes are unknown."));
+    assert.doesNotMatch(missing, /Sin dos cierres verificables|No two verifiable closes/);
     assert.ok(missing.includes(language === "es" ? "Verificación del histórico incompleta" : "History verification incomplete"));
     const wrongBasis = render({ ...fixture(), nativeSampleComparison: { ...data.nativeSampleComparison, basis: "unverified" } }, language);
     assert.match(wrongBasis, /data-brief-comparison="unavailable"/);
@@ -241,7 +249,8 @@ test("review queues keep exploitation separate from critical severity and preser
 test("simple-first buttons preserve the exact review and view navigation callbacks", () => {
   for (const language of ["es", "en"]) {
     const reviews = [], views = [];
-    const el = NativeFirstBrief(props(fixture(), language, { onReview: q => reviews.push(q), onView: v => views.push(v) }));
+    let advanced = 0;
+    const el = NativeFirstBrief(props(fixture(), language, { onReview: q => reviews.push(q), onView: v => views.push(v), onAdvanced: () => { advanced++; } }));
     const queues = descendants(el, node => node.type === triage.TriageQueues);
     assert.equal(queues.length, 1);
     for (const button of descendants(triage.TriageQueues(queues[0].props), node => node.type === "button")) {
@@ -249,8 +258,19 @@ test("simple-first buttons preserve the exact review and view navigation callbac
       button.props.onClick();
     }
     assert.deepEqual(reviews, ["attention", "critical", "all"]);
-    for (const button of descendants(el, node => node.type === "button")) button.props.onClick();
+    const buttons = descendants(el, node => node.type === "button");
+    const advancedButtons = buttons.filter(button => button.props["aria-controls"] === "native-advanced");
+    assert.equal(advancedButtons.length, 1, "advanced CTA must target the only advanced disclosure");
+    assert.equal(advancedButtons[0].props.type, "button");
+    advancedButtons[0].props.onClick();
+    assert.equal(advanced, 1);
+    assert.deepEqual(views, [], "opening advanced cannot navigate to another view");
+    for (const button of buttons.filter(button => button !== advancedButtons[0])) button.props.onClick();
     assert.deepEqual(views, ["sources", "methodology", "engineering"]);
+    assert.equal(advanced, 1, "other navigation must not accidentally open advanced");
+    const html = render(fixture(), language);
+    assert.match(html, /aria-controls="native-advanced"/);
+    assert.ok(html.includes(language === "es" ? "Abrir panel avanzado" : "Open advanced panel"));
   }
 });
 
@@ -271,6 +291,8 @@ test("dashboard wires the brief to existing evidence helpers and keeps advanced 
     getAttr(node.openingElement, "className")?.initializer?.text === "native-advanced-details");
   assert.equal(disclosure.length, 1);
   assert.equal(getAttr(disclosure[0].openingElement, "open"), undefined, "advanced should start closed");
+  assert.equal(getAttr(disclosure[0].openingElement, "id")?.initializer?.text, "native-advanced", "advanced CTA matches #native-advanced");
+  assert.equal(expression(disclosure[0].openingElement, "ref"), "{advancedRef}");
   assert.ok(disclosure[0].children.some(node => ts.isJsxElement(node) && node.openingElement.tagName.getText(ast) === "summary"));
   assert.ok(disclosure[0].children.some(node => ts.isJsxExpression(node) && node.expression?.getText(ast) === "overviewDetails"),
     "existing advanced evidence stays in the user-expandable disclosure");
@@ -279,4 +301,86 @@ test("dashboard wires the brief to existing evidence helpers and keeps advanced 
   assert.match(between, /<SourceAttribution\b/);
   assert.match(between, /<FreshnessBanner\b/);
   assert.match(between, /\{dailyPicks\}/);
+});
+
+function withPublication(data, time) {
+  return {
+    ...data,
+    nativeDaily: {
+      ...data.nativeDaily,
+      publishedAt: time,
+      attempts: data.nativeDaily.attempts.map(attempt => ({ ...attempt, finished_at: time })),
+    },
+    history: data.history.map(row => ({ ...row, closure: { ...row.closure, publishedAt: time } })),
+  };
+}
+
+test("archive timing honors the exact deadline; late verified evidence is not current-punctuality evidence", () => {
+  const cases = [
+    [publishedAt, "on-time", ["Verificado · en plazo", "Verified · on time"]],
+    [deadlineAt, "on-time", ["Verificado · en plazo", "Verified · on time"]],
+    ["2026-03-29T04:00:00.001Z", "late", ["Verificado · fuera de plazo", "Verified · after deadline"]],
+  ];
+  for (const [time, timing, labels] of cases) for (const [i, language] of ["es", "en"].entries()) {
+    const data = withPublication(fixture(), time);
+    assert.equal(freshness.verifiedNativeClose(data), true);
+    const html = render(data, language);
+    assert.match(html, /data-brief-close="verified"/);
+    assert.ok(html.includes('data-brief-timing="' + timing + '"'));
+    assert.ok(html.includes(labels[i]), labels[i]);
+    if (timing === "late") assert.doesNotMatch(html, /Verificado · en plazo|Verified · on time/);
+  }
+  for (const language of ["es", "en"]) {
+    const mismatched = fixture();
+    mismatched.nativeDaily = { ...mismatched.nativeDaily, publishedAt: "2026-03-29T04:05:00.000Z" };
+    const malformed = withPublication(fixture(), "invalid-time");
+    for (const data of [mismatched, malformed]) {
+      assert.equal(freshness.verifiedNativeClose(data), false);
+      const html = render(data, language);
+      assert.match(html, /data-brief-close="unverified"/);
+      assert.match(html, /data-brief-timing="unknown"/);
+      assert.doesNotMatch(html, /Verificado · fuera de plazo|Verified · after deadline|Verificado · en plazo|Verified · on time/,
+        "no punctuality claim from invalid/mismatched archival timing");
+    }
+  }
+});
+
+test("production advanced callback opens #native-advanced before focusing its summary, without navigation", () => {
+  let brief;
+  const visit = node => {
+    if (ts.isJsxSelfClosingElement(node) && node.tagName.getText(ast) === "NativeFirstBrief") brief = node;
+    ts.forEachChild(node, visit);
+  };
+  visit(ast);
+  assert.ok(brief);
+  const advanced = brief.attributes.properties.find(prop => ts.isJsxAttribute(prop) && prop.name.getText(ast) === "onAdvanced");
+  assert.ok(advanced && ts.isJsxExpression(advanced.initializer) && ts.isArrowFunction(advanced.initializer.expression));
+  const callbackSource = advanced.initializer.expression.getText(ast);
+  function invoke(panel) {
+    // Execute the actual synchronous callback with an isolated ref and DOM
+    // stand-in; no simulated browser route, network or collection is necessary.
+    const handler = vm.runInNewContext("(" + callbackSource + ")", {
+      advancedRef: { current: panel },
+      window: { location: { assign() { throw new Error("unexpected navigation"); } } },
+      navigate() { throw new Error("advanced disclosure is not a view change"); },
+      fetch() { throw new Error("advanced disclosure must not access the network"); },
+    }, { timeout: 1000 });
+    handler();
+  }
+  let focuses = 0;
+  const panel = {
+    open: false,
+    querySelector(selector) {
+      assert.equal(selector, "summary");
+      assert.equal(this.open, true, "open the disclosure before moving focus");
+      return { focus() { focuses++; } };
+    },
+  };
+  invoke(panel);
+  assert.equal(panel.open, true);
+  assert.equal(focuses, 1);
+  assert.doesNotThrow(() => invoke(null), "a missing ref must not crash");
+  const noSummary = { open: false, querySelector() { return null; } };
+  assert.doesNotThrow(() => invoke(noSummary), "a missing summary must not crash");
+  assert.equal(noSummary.open, true);
 });
