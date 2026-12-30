@@ -12,7 +12,7 @@ CyberDailyLog helps you prioritise publicly reported vulnerabilities, check the 
 
 ### Simple · 1 minute
 
-1. [Today / Daily triage](https://cyberdailylog.jimblogic.chatgpt.site/?lang=en) — the default view shows the collection date, archive confirmation and source health. English is the default; choose **ES** for Spanish. Deep links retain the language.
+1. [Today / Daily vulnerability review](https://cyberdailylog.jimblogic.chatgpt.site/?lang=en) — the default view shows the collection date, archive confirmation and source health. English is the default; choose **ES** for Spanish. Deep links retain the language.
 2. [Briefing](https://cyberdailylog.jimblogic.chatgpt.site/?lang=en#vulnerabilities) — review known exploitation and compare affected products and versions with your inventory.
 3. Open an advisory, read its official source and decide whether it applies.
 

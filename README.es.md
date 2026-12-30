@@ -12,7 +12,7 @@ CyberDailyLog permite priorizar avisos públicos de vulnerabilidades, consultar 
 
 ### Lectura simple · 1 minuto
 
-1. [Hoy / Triaje diario](https://cyberdailylog.jimblogic.chatgpt.site/?lang=es) — la vista inicial muestra la fecha de recopilación, confirmación del archivo y salud de las fuentes. Los enlaces fijan el idioma; elige **EN** para inglés.
+1. [Hoy / Revisión diaria de vulnerabilidades](https://cyberdailylog.jimblogic.chatgpt.site/?lang=es) — la vista inicial muestra la fecha de recopilación, confirmación del archivo y salud de las fuentes. Los enlaces fijan el idioma; elige **EN** para inglés.
 2. [Prioridades](https://cyberdailylog.jimblogic.chatgpt.site/?lang=es#vulnerabilities) — revisa la explotación conocida y contrasta los productos y versiones afectados con tu inventario.
 3. Abre un aviso, consulta su fuente oficial y decide si te afecta.
 

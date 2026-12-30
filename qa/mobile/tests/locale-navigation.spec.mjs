@@ -130,7 +130,7 @@ test('English first; bilingual queries, keyboard, history, links and layout', as
   const excludedGhsa = snapshot.sourceHealth.some(source => source.source === 'github_advisories' &&
     source.error === 'Not collected in the Sites-native phase');
   await info.attach('excluded-ghsa-source', {body: JSON.stringify({fixtureIncludesExcludedSource: excludedGhsa}), contentType: 'application/json'});
-  if (excludedGhsa) await expect(page.locator('.source-table')).toContainText('GitHub Advisories · outside native scope');
+  if (excludedGhsa) await expect(page.locator('.source-table')).toContainText('GitHub Advisories · outside independent collection scope');
 
   await selectLanguage(page, 'es').focus();
   await page.keyboard.press('Enter');
