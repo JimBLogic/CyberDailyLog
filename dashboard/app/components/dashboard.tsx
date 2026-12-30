@@ -781,6 +781,21 @@ function pipelineLabel(
     : COPY[language].statusDegraded;
 }
 
+function dashboardDocumentTitle(language: Language) {
+  return language === "es"
+    ? "CyberDailyLog — Inteligencia Blue Team diaria"
+    : "CyberDailyLog — Daily Blue Team intelligence";
+}
+
+function lastAttemptDisplayLabel(outcome: NonNullable<DashboardData["nativeRuntime"]>["lastAttemptOutcome"] | undefined, language: Language) {
+  if (outcome === undefined) return "—";
+  const labels = {
+    en: { collected: "Collected", partial: "Partial", failed: "Failed", busy: "In progress", "not-attempted": "Not attempted" },
+    es: { collected: "Recopilado", partial: "Parcial", failed: "Fallido", busy: "En curso", "not-attempted": "Sin intento" },
+  } as const;
+  return labels[language][outcome] ?? "—";
+}
+
 function nativeHealthLabel(data: DashboardData, language: Language) {
   const es = language === "es";
   if (data.nativeRuntime?.storage !== "persistent") return es ? "Persistencia no confirmada" : "Storage unconfirmed";
@@ -1237,6 +1252,12 @@ function PriorityCard({
 const nativeScopeSource=(source:SourceHealth)=>source.source!=="github_advisories";
 const excludedNativeSource=(source:SourceHealth)=>source.source==="github_advisories"&&source.error==="Not collected in the Sites-native phase";
 const outsideScopeLabel=(language:Language)=>language==="es"?"Fuera del alcance":"Out of scope";
+
+function sourceDisplayLabel(source: SourceHealth, language: Language) {
+  return language === "en" && excludedNativeSource(source)
+    ? "GitHub Advisories · outside independent collection scope"
+    : source.label;
+}
 
 function MetricStrip({
   data,
@@ -2053,7 +2074,7 @@ function SourcesView({
               <span className="source-name-cell">
                 <b>{SOURCE_SHORT_LABELS[source.source]?.slice(0, 2) ?? source.label.slice(0, 2)}</b>
                 <span>
-                  <strong>{source.label}</strong>
+                  <strong>{sourceDisplayLabel(source, language)}</strong>
                   <small>
                     {excludedNativeSource(source)?outsideScopeLabel(language):source.required ? t.required : t.optionalLabel}
                     {profile ? ` · ${provenanceLabel(profile.provenance, language)}` : ""}
@@ -2648,9 +2669,9 @@ function NativeFirstBrief({
       <header className="native-first-heading">
         <div>
           <span className="eyebrow">{es ? "Lectura simple · Blue Team" : "Simple view · Blue Team"}</span>
-          <h1 id="daily-triage-title">{es ? "Triaje diario" : "Daily triage"}</h1>
+          <h1 id="daily-triage-title">{es ? "Revisión diaria de vulnerabilidades" : "Daily vulnerability review"}</h1>
           <p>{es ? "Revisa primero la explotación conocida y contrasta tus productos y versiones con los avisos originales." : "Review known exploitation first and compare your products and versions with the original advisories."}</p>
-          <p>{es ? "Selección de hasta 160 CVE en el informe, no un escaneo de tus dispositivos. — en una métrica significa sin dato, no cero." : "A selection of up to 160 CVEs in the report, not a scan of your devices. — in a metric means unavailable, not zero."}</p>
+          <p>{es ? "El informe selecciona hasta 160 registros CVE (identificadores públicos de vulnerabilidades conocidas), no escanea tus dispositivos. — en una métrica significa sin dato, no cero." : "The report selects up to 160 CVE records (public identifiers for known vulnerabilities); it does not scan your devices. — in a metric means unavailable, not zero."}</p>
         </div>
       </header>
       <dl className="native-first-status" aria-label={es ? "Estado y alcance del informe" : "Report status and scope"}>
@@ -2767,6 +2788,7 @@ export function Dashboard({ initialData, renderedAt, initialLanguage = "en" }: {
 
   useEffect(() => {
     document.documentElement.lang = language;
+    document.title = dashboardDocumentTitle(language);
   }, [language]);
 
   useEffect(() => {
@@ -3149,7 +3171,7 @@ function SitesStatus({data, language, now, compact=false}: {data: DashboardData;
       <div><span>{es ? "Datos recopilados" : "Collected at"}</span><strong>{sitesCollectedAt(data.generatedAt, language)}</strong><small>{es ? "hora de Madrid" : "Madrid time"}</small></div>
       <div><span>{es ? "Conservación" : "Storage"}</span><strong>{data.nativeRuntime?.storage === "persistent" ? "Sites" : (es ? "No disponible" : "Unavailable")}</strong></div>
       <div><span>{es ? "Salud operativa" : "Operational health"}</span><strong>{nativeHealthLabel(data,language)}</strong><small>{es ? "Cobertura limitada por el alcance nativo (sin GHSA ni CTI Python)." : "Coverage limited by native scope (no GHSA or Python CTI)."}</small></div>
-      <div><span>{es ? "Último intento" : "Last attempt"}</span><strong>{es ? ({collected:"Recopilado",partial:"Parcial",failed:"Fallido",busy:"En curso","not-attempted":"Sin intento"}[data.nativeRuntime?.lastAttemptOutcome ?? "not-attempted"] ?? "—") : data.nativeRuntime?.lastAttemptOutcome ?? "—"}</strong><small>{data.nativeRuntime?.lastAttemptAt ? sitesCollectedAt(data.nativeRuntime.lastAttemptAt, language) : "—"}</small></div>
+      <div><span>{es ? "Último intento" : "Last attempt"}</span><strong>{lastAttemptDisplayLabel(data.nativeRuntime?.lastAttemptOutcome, language)}</strong><small>{data.nativeRuntime?.lastAttemptAt ? sitesCollectedAt(data.nativeRuntime.lastAttemptAt, language) : "—"}</small></div>
     </div>
     <p>{es ? "Objetivo diario: 05:00 de Madrid, con comprobación y recuperación a las 06:00. La caché vence a las 05:00 aunque hubiera una consulta reciente. Solo un archivo guardado y leído de nuevo acredita el cierre; la ejecución automática se comprueba en el historial de la tarea." : "Daily target: 05:00 Madrid time, with verification and recovery at 06:00. The cache expires at 05:00 even after a recent request. Only a stored and read-back archive proves a close; unattended execution is verified in task history."}</p>
     <NativeDailyPanel data={data} language={language} />
@@ -3163,7 +3185,7 @@ function SitesStatus({data, language, now, compact=false}: {data: DashboardData;
 function SitesEngineering({data, language, now}: {data: DashboardData; language: Language; now:number|null}) {
   const es = language === "es";
   return <section className="view-section engineering-view" data-native-view="engineering"><div className="view-heading"><div>
-    <span className="eyebrow">Sites runtime</span><h1>{es ? "Ejecución independiente de GitHub" : "Execution independent of GitHub"}</h1>
+    <span className="eyebrow">{es ? "Ejecución en Sites" : "Sites runtime"}</span><h1>{es ? "Ejecución independiente de GitHub" : "Execution independent of GitHub"}</h1>
     <p>{es ? "El Worker de Sites consulta las fuentes oficiales y conserva la última recopilación en almacenamiento persistente de Sites. No necesita Actions, token GitHub ni un despliegue por informe." : "The Sites Worker queries official sources and retains the latest collection in persistent Sites storage. It requires no Actions, GitHub token or per-report deployment."}</p>
     </div><a className="button secondary compact" href={data.repositoryUrl + "/blob/main/docs/DASHBOARD.md"} target="_blank" rel="noreferrer">{es?"Arquitectura y pruebas":"Architecture and tests"}</a></div>
     <ol className="native-flow">{(es ? ["NVD y CISA KEV","Triaje en Sites","Archivo diario en R2","Panel y exportación"] : ["NVD and CISA KEV","Sites triage","Daily R2 archive","Dashboard and export"]).map(label=><li key={label}>{label}</li>)}</ol>
