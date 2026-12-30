@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { ThemeToggle } from "../components/theme-toggle";
 import Link from "next/link";
 import { ClearLocalPreferencesButton } from "./ClearLocalPreferencesButton";
@@ -8,30 +9,73 @@ const OPENAI_PRIVACY_POLICY = "https://openai.com/policies/eu-privacy-policy/";
 const OPENAI_COOKIE_POLICY = "https://openai.com/policies/cookie-policy/";
 const OPENAI_PRIVACY_PORTAL = "https://privacy.openai.com/";
 
-export default function PrivacyPage() {
+type PageProps = { searchParams?: Promise<Record<string, string | string[] | undefined>> };
+
+export const dynamic = "force-dynamic";
+
+export async function generateMetadata({ searchParams }: PageProps): Promise<Metadata> {
+  const es = (await searchParams)?.lang === "es";
+  const title = es ? "Privacidad y almacenamiento local" : "Privacy and local storage";
+  const description = es ? "Consulta las preferencias locales y las políticas del proveedor de CyberDailyLog." : "Read about CyberDailyLog local preferences and the hosting provider's policies.";
+  return {
+    title, description,
+    alternates: { canonical: es ? "/privacidad?lang=es" : "/privacidad", languages: { "en-GB": "/privacidad", "es-ES": "/privacidad?lang=es", "x-default": "/privacidad" } },
+    openGraph: { title, description, url: es ? "/privacidad?lang=es" : "/privacidad", siteName: "CyberDailyLog", locale: es ? "es_ES" : "en_GB", alternateLocale: [es ? "en_GB" : "es_ES"], type: "website" },
+    twitter: { card: "summary", title, description },
+  };
+}
+
+export default async function PrivacyPage({ searchParams }: PageProps) {
+  const language = (await searchParams)?.lang === "es" ? "es" : "en";
+  const es = language === "es";
   return (
-    <main className="privacy-shell">
+    <main className="privacy-shell" lang={language}>
       <header className="privacy-header">
-        <Link href="/" aria-label="Volver a CyberDailyLog">
+        <Link href={`/?lang=${language}`} aria-label={es ? "Volver a CyberDailyLog" : "Back to CyberDailyLog"}>
           ← CyberDailyLog
         </Link>
-        <ThemeToggle />
-        <span>Última revisión · 26 octubre 2026</span>
+        <nav className="privacy-language-links" aria-label={es ? "Idioma" : "Language"}>
+          <a href="/privacidad?lang=en" lang="en" aria-current={!es ? "page" : undefined}>English</a>{" · "}
+          <a href="/privacidad?lang=es" lang="es" aria-current={es ? "page" : undefined}>Español</a>
+        </nav>
+        <ThemeToggle language={language} />
+        <span>{es ? "Última revisión · 26 octubre 2026" : "Last reviewed · 26 October 2026"}</span>
       </header>
 
-      <section className="privacy-intro" lang="es">
-        <span className="eyebrow">Privacidad por diseño</span>
-        <h1>Privacidad y almacenamiento local</h1>
-        <p>
-          No añadimos analítica publicitaria, publicidad ni tecnologías de
-          seguimiento. ChatGPT Sites, como proveedor de alojamiento, puede
-          tratar datos técnicos necesarios para prestar, medir y proteger el
-          servicio. Esta página separa con claridad ambas capas.
-        </p>
+      <section className="privacy-intro">
+        <span className="eyebrow">{es ? "Privacidad por diseño" : "Privacy by design"}</span>
+        <h1>{es ? "Privacidad y almacenamiento local" : "Privacy and local storage"}</h1>
+        <p>{es ? "No añadimos analítica publicitaria, publicidad ni tecnologías de seguimiento. ChatGPT Sites, como proveedor de alojamiento, puede tratar datos técnicos necesarios para prestar, medir y proteger el servicio. Esta página separa con claridad ambas capas." : "We do not add advertising analytics, advertising or tracking technology. ChatGPT Sites, the hosting provider, may process technical data needed to provide, measure and protect the service. This page clearly separates the two layers."}</p>
+        <p>{es ? "Si compartes una dirección con ?lang=en o ?lang=es, el idioma forma parte de esa dirección y el proveedor puede recibirlo como parte de una solicitud normal. No se envían tu lista de seguimiento ni el modo de color guardados localmente." : "If you share a URL with ?lang=en or ?lang=es, the language is part of that address and the provider may receive it as part of a normal request. Your locally stored watchlist and colour mode are not sent."}</p>
       </section>
 
       <div className="privacy-grid">
-        <article className="privacy-language" lang="es">
+        {es ? <><PrivacySpanish /><PrivacyEnglish /></> : <><PrivacyEnglish /><PrivacySpanish /></>}
+      </div>
+
+      <ClearLocalPreferencesButton language={language} />
+
+      <nav className="privacy-provider-links" aria-label={es ? "Políticas del proveedor" : "Provider policies"}>
+        <a href={OPENAI_SITES_GUIDE} target="_blank" rel="noreferrer">
+          {es ? "Guía oficial de ChatGPT Sites" : "Official ChatGPT Sites guide"}
+        </a>
+        <a href={OPENAI_PRIVACY_POLICY} target="_blank" rel="noreferrer">
+          {es ? "Política de privacidad de OpenAI (Europa)" : "OpenAI privacy policy (Europe)"}
+        </a>
+        <a href={OPENAI_COOKIE_POLICY} target="_blank" rel="noreferrer">
+          {es ? "Política de cookies de OpenAI" : "OpenAI cookie policy"}
+        </a>
+        <a href={OPENAI_PRIVACY_PORTAL} target="_blank" rel="noreferrer">
+          {es ? "Portal de privacidad de OpenAI" : "OpenAI Privacy Portal"}
+        </a>
+      </nav>
+    </main>
+  );
+}
+
+function PrivacySpanish() {
+  return (
+    <article className="privacy-language" lang="es">
           <h2>Información en español</h2>
 
           <section>
@@ -149,8 +193,12 @@ export default function PrivacyPage() {
             </p>
           </section>
         </article>
+  );
+}
 
-        <article className="privacy-language" lang="en">
+function PrivacyEnglish() {
+  return (
+    <article className="privacy-language" lang="en">
           <h2>Information in English</h2>
 
           <section>
@@ -262,24 +310,5 @@ export default function PrivacyPage() {
             </p>
           </section>
         </article>
-      </div>
-
-      <ClearLocalPreferencesButton />
-
-      <nav className="privacy-provider-links" aria-label="Políticas del proveedor">
-        <a href={OPENAI_SITES_GUIDE} target="_blank" rel="noreferrer">
-          Guía oficial de ChatGPT Sites
-        </a>
-        <a href={OPENAI_PRIVACY_POLICY} target="_blank" rel="noreferrer">
-          Política de privacidad de OpenAI (Europa)
-        </a>
-        <a href={OPENAI_COOKIE_POLICY} target="_blank" rel="noreferrer">
-          Política de cookies de OpenAI
-        </a>
-        <a href={OPENAI_PRIVACY_PORTAL} target="_blank" rel="noreferrer">
-          Portal de privacidad de OpenAI
-        </a>
-      </nav>
-    </main>
   );
 }

@@ -1,6 +1,6 @@
 import { defineConfig } from '@playwright/test';
 export default defineConfig({
-  testDir: './tests', testIgnore: '**/simple-first.spec.mjs', timeout: 90000, expect: { timeout: 15000 },
+  testDir: './tests', testIgnore: ['**/simple-first.spec.mjs', '**/locale-navigation.spec.mjs'], timeout: 90000, expect: { timeout: 15000 },
   retries: 0, workers: 2, fullyParallel: true,
   reporter: [['list'], ['html', { open: 'never' }], ['json', { outputFile: 'test-results/results.json' }]],
   use: { browserName: 'chromium', baseURL: 'https://cyberdailylog.jimblogic.chatgpt.site',

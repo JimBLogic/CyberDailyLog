@@ -1,0 +1,91 @@
+/** LOCAL ONLY: disposable in-memory synthetic data, never imports production state. */
+import assert from 'node:assert/strict';
+import { readFile, readdir, stat } from 'node:fs/promises';
+import { resolve, sep, extname } from 'node:path';
+import { createRequire } from 'node:module';
+import { createServer } from 'node:http';
+import vm from 'node:vm';
+import { webcrypto } from 'node:crypto';
+
+const checkout = resolve(process.argv[2] ?? resolve(import.meta.dirname, '../../dashboard'));
+const require = createRequire(resolve(checkout,'package.json'));
+const ts = require('typescript');
+const {Miniflare} = require('miniflare');
+const root = resolve(checkout,'dist/server'), client = resolve(checkout,'dist/client');
+const modules=Object.fromEntries(await Promise.all((await readdir(root,{recursive:true})).filter(n=>n.endsWith('.js')).map(async n=>[n.split(sep).join('/'),{type:'esm',contents:await readFile(resolve(root,n),'utf8')}])));
+const daily={exports:{},Intl,Date};
+vm.runInNewContext(ts.transpileModule(await readFile(resolve(checkout,'lib/sites-daily.ts'),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText,daily);
+const native={exports:{},Intl,Date,crypto:webcrypto,require:name=>name==='./sites-daily'?daily.exports:{}};
+vm.runInNewContext(ts.transpileModule(await readFile(resolve(checkout,'lib/sites-data.ts'),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText,native);
+const current=daily.exports.madridDailyWindow(Date.now());
+const target=current.due?current:daily.exports.madridDailyWindow(Date.parse(current.date+'T12:00:00Z')-86400000);
+const previousWindow=daily.exports.madridDailyWindow(Date.parse(target.date+'T12:00:00Z')-86400000);
+const syntheticRow={id:'CVE-2099-90001',title:'Isolated QA fixture',summary:'No real vulnerability',priorityScore:8,cvssScore:8,cvssVersion:'3.1',cvssVector:null,severity:'HIGH',epssScore:null,epssPercentile:null,cisaKev:true,knownExploited:false,knownRansomwareUse:false,sourceName:'QA fixture',sourceUrl:'https://example.invalid/',products:['Synthetic product'],references:[],reasons:['QA fixture'],actions:[]};
+function edition(window, previous=false) {
+ const when=window.scheduledFor, now=Date.parse(when);
+ const data=native.exports.nativeDashboard({generatedAt:when,coverageStart:new Date(now-48*3600000).toISOString(),coverageEnd:when,
+ vulnerabilities:[{...syntheticRow,publishedAt:when,...(previous?{priorityScore:7,epssScore:0.1}:{})}],
+ sourceHealth:['official_cisa_backup','official_nvd_backup','official_epss_backup','rss_sans_isc','hacker_news'].map((source,i)=>({source,label:source,status:'healthy',required:i<2,durationMs:1,itemsReceived:0,itemsAccepted:0,itemsRejected:0,finishedAt:when,error:null}))},null,now,true);
+ data.nativeDaily=daily.exports.dailyRecord(null,{run_id:previous?'synthetic-prior':'synthetic-run',trigger:'http',started_at:when,finished_at:when,outcome:'partial',recovered_from:null,publication_id:null},true,now);
+ return data;
+}
+let blockedOutbound=0;
+const mf=new Miniflare({host:'127.0.0.1',port:0,cf:false,enableDevRegistry:false,telemetry:{enabled:false},workers:[{config:{name:'cdl-ui-local-fixture',env:{BUCKET:{type:'r2',name:'local-fixture-only'}},compatibilityDate:'2026-10-16',compatibilityFlags:['nodejs_compat'],manifest:{mainModule:'index.js',modulesRoot:root,modules}},dev:{outboundService:{type:'fetcher',handler:async request=>{blockedOutbound++; console.error('FORBIDDEN: local Worker attempted outbound network'); throw new Error('Offline UI fixture prohibits every upstream request');}}}}]});
+const bucket=await mf.getR2Bucket('BUCKET');
+const data=edition(target), previous=edition(previousWindow,true);
+const seeded=new Map([
+ ['cyberdailylog/native/daily/'+target.date+'.json',JSON.stringify(data)],
+ ['cyberdailylog/native/daily/'+previousWindow.date+'.json',JSON.stringify(previous)],
+ ['cyberdailylog/native/state-v1.json',JSON.stringify({data,expiresAt:Date.parse(target.scheduledFor)+900000})],
+]);
+for(const [key,value] of seeded)await bucket.put(key,value);
+const contentTypes={'.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.woff2':'font/woff2','.woff':'font/woff','.svg':'image/svg+xml','.webp':'image/webp','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.ico':'image/x-icon','.txt':'text/plain; charset=utf-8'};
+const origin='http://127.0.0.1:4173';
+const server=createServer(async(request,response)=>{
+ try{
+ if(!['GET','HEAD'].includes(request.method)){response.writeHead(405).end();return;}
+ const url=new URL(request.url,origin);
+ // The proxy allows only explicitly named read-only UI/API endpoints and built static assets.
+ if(url.origin!==origin || (url.pathname.startsWith('/api/')&&!['/api/dashboard','/api/health','/api/reliability','/api/longitudinal','/api/export'].includes(url.pathname))){
+   response.writeHead(403).end('Offline fixture: blocked endpoint');return;
+ }
+ if(url.pathname==='/__fixture-check'){
+   const final=await bucket.list();assert.deepEqual(final.objects.map(x=>x.key).sort(),[...seeded.keys()].sort());
+   for(const[key,value] of seeded)assert.equal(await (await bucket.get(key)).text(),value);
+   assert.equal(blockedOutbound,0,'unexpected outbound attempts');
+   response.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify({synthetic:true,storedObjects:seeded.size,bytesUnchanged:true,blockedOutbound}));
+   return;
+ }
+ const local=resolve(client,'.'+url.pathname);
+ if(local.startsWith(client+sep)&&!url.pathname.split('/').some(part=>part.startsWith('.'))&&contentTypes[extname(local)]){
+  try{if((await stat(local)).isFile()){
+   const bytes=await readFile(local);
+   response.writeHead(200,{'Content-Type':contentTypes[extname(local)],'Content-Length':bytes.length});
+   response.end(request.method==='HEAD'?undefined:bytes);return;
+  }}catch(error){if(error.code!=='ENOENT')throw error;}
+ }
+ // Never forward unknown app routes.
+ if(!['/','/privacidad','/privacy','/api/dashboard','/api/health','/api/reliability','/api/longitudinal','/api/export'].includes(url.pathname)){
+   response.writeHead(404).end('Offline fixture: unknown path');return;
+ }
+ const headers=new Headers();
+ for(const [name,value] of Object.entries(request.headers))if(value!==undefined&&!['host','connection','accept-encoding'].includes(name))headers.set(name,Array.isArray(value)?value.join(', '):value);
+ const result=await mf.dispatchFetch(url.href,{method:request.method,headers});
+ for(const [name,value] of result.headers)if(!['content-length','transfer-encoding','connection','content-encoding'].includes(name))response.setHeader(name,value);
+ response.writeHead(result.status); response.end(request.method==='HEAD'?undefined:Buffer.from(await result.arrayBuffer()));
+ }catch(error){console.error(error.message);response.writeHead(500).end('Fixture server error');}
+});
+await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(4173,'127.0.0.1',resolve)});
+console.log('READY: '+origin+' (disposable synthetic fixture; no collection)');
+let stopping=false;
+async function stop() {
+ if(stopping)return;stopping=true;
+ await new Promise(resolve=>server.close(resolve));
+ try{
+ const final=await bucket.list();assert.deepEqual(final.objects.map(x=>x.key).sort(),[...seeded.keys()].sort());
+ for(const[key,value] of seeded)assert.equal(await (await bucket.get(key)).text(),value);
+ console.log('PASS: all synthetic bucket objects unchanged');
+ }catch(error){console.error(error.message);process.exitCode=1;}
+ finally{await mf.dispose();}
+}
+process.on('SIGINT',stop);process.on('SIGTERM',stop);

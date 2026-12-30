@@ -11,11 +11,11 @@ const siteUrl = "https://cyberdailylog.jimblogic.chatgpt.site";
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   title: {
-    default: "CyberDailyLog — Inteligencia Blue Team diaria",
+    default: "CyberDailyLog — Daily Blue Team intelligence",
     template: "%s | CyberDailyLog",
   },
   description:
-    "Panel diario de inteligencia Blue Team con vulnerabilidades priorizadas, CISA KEV, EPSS, salud de fuentes y contexto verificable para saber qué revisar primero.",
+    "Daily defensive vulnerability review with CISA KEV, EPSS, source health and verifiable context to help you decide what to review first.",
   applicationName: "CyberDailyLog",
   authors: [{ name: "JimBLogic", url: "https://github.com/JimBLogic" }],
   creator: "JimBLogic",
@@ -33,7 +33,8 @@ export const metadata: Metadata = {
   alternates: {
     canonical: "/",
     languages: {
-      "es-ES": "/",
+      "en-GB": "/",
+      "es-ES": "/?lang=es",
       "x-default": "/",
     },
   },
@@ -57,20 +58,20 @@ export const metadata: Metadata = {
     shortcut: "/favicon.svg",
   },
   openGraph: {
-    title: "CyberDailyLog — Inteligencia Blue Team diaria",
+    title: "CyberDailyLog — Daily Blue Team intelligence",
     description:
-      "Vulnerabilidades priorizadas, CISA KEV, EPSS, salud de fuentes y contexto verificable desde un sistema abierto y reproducible.",
+      "Prioritized vulnerabilities, CISA KEV, EPSS, source health and verifiable context from an open and reproducible system.",
     url: siteUrl,
     siteName: "CyberDailyLog",
-    locale: "es_ES",
-    alternateLocale: ["en_GB"],
+    locale: "en_GB",
+    alternateLocale: ["es_ES"],
     type: "website",
   },
   twitter: {
     card: "summary",
-    title: "CyberDailyLog — Inteligencia Blue Team diaria",
+    title: "CyberDailyLog — Daily Blue Team intelligence",
     description:
-      "Prioridades defensivas diarias respaldadas por fuentes y una metodología reproducible.",
+      "Daily defensive priorities supported by sources and a reproducible methodology.",
   },
 };
 
@@ -80,7 +81,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="es" suppressHydrationWarning>
+    <html lang="en" suppressHydrationWarning>
       <head><script dangerouslySetInnerHTML={{ __html: THEME_BOOTSTRAP_SCRIPT }} /></head>
       <body>{children}</body>
     </html>

@@ -51,6 +51,8 @@ test('public mobile journey: layout, touch navigation, search, detail, recovery'
   expect(response.status()).toBe(200);
   evidence.navigationType = await page.evaluate(() => performance.getEntriesByType('navigation')[0]?.type ?? null);
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  const notice = page.locator('.service-notice-dialog[open]');
+  if (await notice.count()) await notice.getByRole('button', { name: /^(Cerrar avisos|Close notices)$/ }).tap();
   await page.getByRole('button', { name: 'Español', exact: true }).tap();
   const theme = info.project.use.colorScheme;
   if (await page.locator('html').getAttribute('data-theme') !== theme) {
@@ -72,7 +74,7 @@ test('public mobile journey: layout, touch navigation, search, detail, recovery'
     expect.soft(layout.brokenImages, `${label}: broken images`).toEqual([]);
   }
   await audit('home');
-  await page.getByRole('navigation').getByRole('button', { name: 'Prioridades', exact: true }).tap();
+  await page.getByRole('navigation').getByRole('button', { name: 'Prioridades', exact: true }).or(page.locator('.masthead nav').getByRole('link', { name: 'Prioridades', exact: true })).tap();
   await expect(page).toHaveURL(/#vulnerabilities$/);
   const search = page.getByRole('searchbox');
   await expect(search).toBeVisible();
@@ -91,7 +93,7 @@ test('public mobile journey: layout, touch navigation, search, detail, recovery'
   await expect(dialog).not.toBeVisible();
   await audit('priorities');
   for (const [name, hash] of [['Fuentes','sources'], ['Método','methodology'], ['Proyecto','engineering']]) {
-    await page.getByRole('navigation').getByRole('button', { name, exact: true }).tap();
+    await page.getByRole('navigation').getByRole('button', { name, exact: true }).or(page.locator('.masthead nav').getByRole('link', { name, exact: true })).tap();
     await expect(page).toHaveURL(new RegExp(`#${hash}$`));
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     await audit(hash);

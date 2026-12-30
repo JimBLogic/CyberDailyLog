@@ -53,3 +53,40 @@ jobs:
             qa/mobile/test-results/
           retention-days: 14
           if-no-files-found: error
+
+  locale-navigation:
+    name: Isolated bilingual candidate QA
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout candidate
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0
+        with:
+          persist-credentials: false
+      - name: Setup Node
+        uses: actions/setup-node@2028fbc5c25fe9cf00d9f06a71cc4710d4507903
+        with:
+          node-version: '24.19.0'
+      - name: Build candidate dashboard
+        working-directory: dashboard
+        run: |
+          npm ci
+          npm run build
+      - name: Install locked Playwright dependencies
+        working-directory: qa/mobile
+        run: |
+          npm ci --ignore-scripts
+          npx --no-install playwright install --with-deps chromium
+      - name: Run isolated candidate locale and keyboard journeys
+        working-directory: qa/mobile
+        run: bash run-local-locale-qa.sh
+      - name: Preserve local candidate QA evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: isolated-locale-navigation-evidence
+          path: |
+            qa/mobile/test-results/locale-navigation/
+            qa/mobile/playwright-report/locale-navigation/
+          retention-days: 14
+          if-no-files-found: warn

@@ -30,7 +30,7 @@ for (const scenario of ['healthy','slow-recovery','unavailable']) test(`native c
   assert.equal(calls.filter(host=>host==='services.nvd.nist.gov').length,fail||recovery?2:1);
   const bucket=await mf.getR2Bucket('BUCKET');const stored=await (await bucket.get('cyberdailylog/native/state-v1.json')).json();assert.equal(stored.data.nativeRuntime.runId,data.nativeRuntime.runId);
   assert.equal(await bucket.get('cyberdailylog/native/refresh-lock-v1.json'),null);
-  const html=await(await mf.dispatchFetch('https://native.invalid/',{headers:{accept:'text/html'}})).text();
+  const html=await(await mf.dispatchFetch('https://native.invalid/?lang=es',{headers:{accept:'text/html'}})).text();
   if(fail)assert.match(html,/Todavía no hay una recopilación válida/);
   else {
    assert.doesNotMatch(html,/<dialog\b[^>]*class="service-notice-dialog"/,'recovered service must suppress both opening notices');
@@ -91,7 +91,7 @@ for (const scenario of ['healthy','slow-recovery','unavailable']) test(`native c
    assert.equal(fixed.pipelineStatus,'operational');assert.equal(fixed.coverageState,'limited');
    assert.equal(await(await bucket.get('cyberdailylog/native/state-v1.json')).text(),rawText);
    assert.deepEqual(await Promise.all(keys.map(async key=>await(await bucket.get(key)).text())),originals);
-   const fixedPage=await(await mf.dispatchFetch('https://native.invalid/',{headers:{accept:'text/html'}})).text();
+   const fixedPage=await(await mf.dispatchFetch('https://native.invalid/?lang=es',{headers:{accept:'text/html'}})).text();
    assert.match(fixedPage,/Cierres verificados de los últimos 30 días naturales/);
    assert.equal(calls.length,expectedCalls,'dashboard projection must never recollect');
   }

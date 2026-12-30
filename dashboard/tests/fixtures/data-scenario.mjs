@@ -179,7 +179,7 @@ if (['future','offline'].includes(scenario)) {
       assert.equal(data.pipelineStatus, 'degraded');
       assert.equal(data.history.at(-1).degraded, true, 'current history status must agree with core source coverage even if the raw flag is false');
     }
-    const page = await worker.fetch(new Request('http://localhost/',{headers:{accept:'text/html'}}),env,ctx);
+    const page = await worker.fetch(new Request('http://localhost/?lang=es',{headers:{accept:'text/html'}}),env,ctx);
     assert.equal(page.status,200);
     const html = await page.text();
     assert.match(html,/SLO de cierres completos/);
@@ -201,7 +201,7 @@ if (['future','offline'].includes(scenario)) {
     }
   }
   if (scenario.startsWith('community-')) {
-    const page = await worker.fetch(new Request('http://localhost/', {headers:{accept:'text/html'}}),env,ctx);
+    const page = await worker.fetch(new Request('http://localhost/?lang=es', {headers:{accept:'text/html'}}),env,ctx);
     assert.equal(page.status,200);
     const html = await page.text();
     assert.doesNotMatch(html, /source-artwork-fallback/);
@@ -251,7 +251,7 @@ if (cacheRecovery) {
   assert.equal(complete.pipelineStatus, 'operational');
   assert.equal(complete.refreshIntervalMinutes, 15);
   assert.notEqual(reportUrls[0].searchParams.get('_cdl'), reportUrls[1].searchParams.get('_cdl'));
-  const html = await (await worker.fetch(new Request('http://localhost/',{headers:{accept:'text/html'}}),env,ctx)).text();
+  const html = await (await worker.fetch(new Request('http://localhost/?lang=es',{headers:{accept:'text/html'}}),env,ctx)).text();
   assert.doesNotMatch(html, /Informe disponible con cobertura limitada/);
   clock += 14 * 60000;
   await api();

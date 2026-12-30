@@ -137,7 +137,7 @@ test('published Simple-first workflow: bilingual, keyboard, touch and defensive 
   else expect(touchPoints, 'desktop profiles use no touch emulation').toBe(0);
 
   const notice = page.locator('.service-notice-dialog[open]');
-  if (await notice.count()) await notice.getByRole('button', { name: 'Cerrar avisos', exact: true }).click();
+  if (await notice.count()) await notice.getByRole('button', { name: /^(Cerrar avisos|Close notices)$/ }).click();
   const skip = page.locator('.skip-link');
   // Exercise actual Tab navigation on a normal first view; the optional
   // service notice may have restored focus to main when dismissed.
@@ -193,8 +193,8 @@ test('published Simple-first workflow: bilingual, keyboard, touch and defensive 
     await expect(brief.locator('.triage-queues button')).toHaveCount(snapshot.vulnerabilities.length ? 3 : 0);
     if (!snapshot.vulnerabilities.length) await expect(brief.getByRole('status')).toBeVisible();
     const opener = brief.getByRole('button', { name: t.advanced, exact: true });
-    await sizeAudit(page, '.masthead .language-toggle button, .masthead .refresh-button, .masthead .theme-toggle, .masthead nav button', locale + ' header');
-    await sizeAudit(page, '.native-first-brief .triage-queues button, .native-first-brief .native-first-links button', locale + ' simple controls');
+    await sizeAudit(page, '.masthead .language-toggle button, .masthead .refresh-button, .masthead .theme-toggle, .masthead nav button, .masthead nav a', locale + ' header');
+    await sizeAudit(page, '.native-first-brief .triage-queues button, .native-first-brief .native-first-links button, .native-first-brief .native-first-links a', locale + ' simple controls');
     await sizeAudit(page, '[aria-controls="native-advanced"]', locale + ' advanced opener');
     await sizeAudit(page, '.native-advanced-details > summary', locale + ' advanced disclosure');
     await layout(page, info, locale + '-simple');
@@ -206,7 +206,7 @@ test('published Simple-first workflow: bilingual, keyboard, touch and defensive 
     await byKeyboard(page, advanced.locator(':scope > summary'));
     await expect(advanced).toHaveJSProperty('open', false);
 
-    await byKeyboard(page, navigation.getByRole('button', { name: t.brief, exact: true }));
+    await byKeyboard(page, navigation.getByRole('button', { name: t.brief, exact: true }).or(navigation.getByRole('link', { name: t.brief, exact: true })));
     await expect(page).toHaveURL(/#vulnerabilities$/);
     await expect(main).toBeFocused();
     const search = page.getByRole('searchbox');
@@ -256,13 +256,13 @@ test('published Simple-first workflow: bilingual, keyboard, touch and defensive 
     }
 
     for (const [label, hash] of [[t.sources, 'sources'], [t.methodology, 'methodology'], [t.engineering, 'engineering']]) {
-      await byKeyboard(page, navigation.getByRole('button', { name: label, exact: true }));
+      await byKeyboard(page, navigation.getByRole('button', { name: label, exact: true }).or(navigation.getByRole('link', { name: label, exact: true })));
       await expect(page).toHaveURL(new RegExp('#' + hash + '$'));
       await expect(main).toBeFocused();
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
       await layout(page, info, locale + '-' + hash);
     }
-    await byKeyboard(page, navigation.getByRole('button', { name: t.today, exact: true }));
+    await byKeyboard(page, navigation.getByRole('button', { name: t.today, exact: true }).or(navigation.getByRole('link', { name: t.today, exact: true })));
     await expect(brief).toBeVisible();
     await expect(advanced).toHaveJSProperty('open', false);
   }
