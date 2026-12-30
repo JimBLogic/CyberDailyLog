@@ -22,4 +22,4 @@ Los objetivos se apoyan en [WCAG 2.2](https://www.w3.org/TR/WCAG22/), [contraste
 3. Reproducir estados vacío, retenido, incompleto y poblado con datos de prueba; ejecutar [la matriz de navegador opcional (EN)](../qa/mobile/README.md). Medir dimensiones reales, foco y capturas; documentar los bloqueos del entorno.
 4. Verificar el espejo exacto Sites/GitHub y la conservación del histórico. CI verde no equivale a pruebas físicas ni a garantizar todos los criterios de accesibilidad.
 
-[Abrir el panel público](https://cyberdailylog.jimblogic.chatgpt.site/) · [Portfolio](https://jimblogic.github.io/)
+[Publicación v72 verificada](sites-release-2026-12-30-v72.es.md) · [Abrir el panel público](https://cyberdailylog.jimblogic.chatgpt.site/) · [Portfolio](https://jimblogic.github.io/)

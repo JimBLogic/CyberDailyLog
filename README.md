@@ -12,7 +12,7 @@ CyberDailyLog helps you prioritise publicly reported vulnerabilities, check the 
 
 ### Simple · 1 minute
 
-1. [Today / Daily triage](https://cyberdailylog.jimblogic.chatgpt.site/) — the default view shows the collection date, archive confirmation and source health.
+1. [Today / Daily triage](https://cyberdailylog.jimblogic.chatgpt.site/) — the default view shows the collection date, archive confirmation and source health. Select **EN** in the header if needed.
 2. [Briefing](https://cyberdailylog.jimblogic.chatgpt.site/#vulnerabilities) — review known exploitation and compare affected products and versions with your inventory.
 3. Open an advisory, read its official source and decide whether it applies.
 
@@ -33,7 +33,7 @@ Open **Advanced · charts, history and measurements** on the home page to explor
 - [Source health](https://cyberdailylog.jimblogic.chatgpt.site/api/health) · [28-day archive evidence](https://cyberdailylog.jimblogic.chatgpt.site/api/reliability) · [Longitudinal contract](dashboard/docs/NATIVE_LONGITUDINAL.md).
 - [Current edition](#current-sites-native-edition) · [Native architecture](docs/DASHBOARD.md) · [Source catalogue](docs/SOURCE_CATALOG.md) · [Historical Python archive](#use-the-archived-python-data) · [Offline reproduction](#run-locally) · [Contribute](CONTRIBUTING.md).
 
-[UX design and validation standard](docs/UX_STANDARD.md)
+[UX design and validation standard](docs/UX_STANDARD.md) · [v72 release evidence](docs/sites-release-2026-12-30-v72.md)
 
 ## Two separate evidence paths
 

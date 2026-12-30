@@ -31,9 +31,9 @@ Abre **Avanzado · gráficos, histórico y mediciones** en la portada para explo
 
 - [Fuentes y cobertura](https://cyberdailylog.jimblogic.chatgpt.site/#sources) · [Metodología](https://cyberdailylog.jimblogic.chatgpt.site/#methodology) · [Histórico y proyecto](https://cyberdailylog.jimblogic.chatgpt.site/#engineering).
 - [Salud de las fuentes](https://cyberdailylog.jimblogic.chatgpt.site/api/health) · [Evidencia archivada de 28 días](https://cyberdailylog.jimblogic.chatgpt.site/api/reliability) · [Contrato longitudinal (EN)](dashboard/docs/NATIVE_LONGITUDINAL.md).
-- [Edición actual](#edición-actual-nativa-de-sites) · [Arquitectura (EN)](docs/DASHBOARD.md) · [Contrato nativo (EN)](dashboard/README.md) · [Catálogo de fuentes (EN)](docs/SOURCE_CATALOG.md) · [Histórico Python](#utilizar-los-datos-archivados-de-python) · [Pruebas offline](#ejecución-local) · [Contribuir (EN)](CONTRIBUTING.md).
+- [Edición actual](#edición-actual-nativa-de-sites) · [Arquitectura](docs/DASHBOARD.es.md) · [Contrato nativo (EN)](dashboard/README.md) · [Catálogo de fuentes](docs/SOURCE_CATALOG.es.md) · [Histórico Python](#utilizar-los-datos-archivados-de-python) · [Pruebas offline](#ejecución-local) · [Contribuir](CONTRIBUTING.es.md).
 
-[Estándar de diseño y validación UX](docs/UX_STANDARD.es.md)
+[Estándar de diseño y validación UX](docs/UX_STANDARD.es.md) · [Evidencia de publicación v72](docs/sites-release-2026-12-30-v72.es.md)
 
 ## Dos vías de evidencia distintas
 
@@ -68,7 +68,7 @@ El objetivo diario es **05:00 Europe/Madrid**, con control y recuperación a las
 
 ## Edición actual nativa de Sites
 
-[Arquitectura (EN)](docs/DASHBOARD.md) · [Migración y paridad (EN)](docs/sites-release-2026-12-28-v65.md) · [Evidencia longitudinal v66 (EN)](docs/sites-release-2026-12-28-v66.md) · [Revisión de fiabilidad (EN)](dashboard/docs/NATIVE_RELIABILITY_REVIEW_20261228.md)
+[Arquitectura](docs/DASHBOARD.es.md) · [Migración y paridad (EN)](docs/sites-release-2026-12-28-v65.md) · [Evidencia longitudinal v66 (EN)](docs/sites-release-2026-12-28-v66.md) · [Revisión de fiabilidad (EN)](dashboard/docs/NATIVE_RELIABILITY_REVIEW_20261228.md)
 
 La web utiliza CISA KEV y NVD paginado a diario, enriquece una muestra acotada con EPSS de FIRST y separa el contexto de SANS ISC y de la comunidad de la evidencia estructurada. No depende de GitHub Actions ni de que el visitante abra la página.
 
@@ -100,13 +100,13 @@ Para reproducir el pipeline Python localmente, utiliza las instrucciones de la s
 - **Contrato del feed del panel:** [`schemas/dashboard-feed.schema.json`](schemas/dashboard-feed.schema.json)
 - **JSON completo de evidencias:** [`reports/latest.json`](reports/latest.json)
 - **Estado de las fuentes:** [`reports/source-health.json`](reports/source-health.json)
-- **Catálogo de fuentes, aprendizaje y decisiones de reutilización (EN):** [`docs/SOURCE_CATALOG.md`](docs/SOURCE_CATALOG.md)
+- **Catálogo de fuentes, aprendizaje y decisiones de reutilización:** [`docs/SOURCE_CATALOG.es.md`](docs/SOURCE_CATALOG.es.md)
 - **Tiempos de publicación y objetivo de nivel de servicio (SLO):** [`reports/publication-timing.json`](reports/publication-timing.json)
 - **Diseño del estado CTI y su fiabilidad (EN):** [`docs/cti-reliability.md`](docs/cti-reliability.md)
 - **Archivo diario:** [`reports/archive/`](reports/archive/)
 - **Ejemplos de integración (EN):** [`docs/INTEGRATION.md`](docs/INTEGRATION.md)
 - **Panel completo:** [`dashboard/`](dashboard/)
-- **Arquitectura y preparación local del panel (EN):** [`docs/DASHBOARD.md`](docs/DASHBOARD.md)
+- **Arquitectura y preparación local del panel:** [`docs/DASHBOARD.es.md`](docs/DASHBOARD.es.md)
 
 El feed compacto está pensado para portfolios, webs estáticas, paneles y otros repositorios. Muestra vulnerabilidades priorizadas y, cuando hay información disponible, un elemento de contexto experto y uno de conversación comunitaria. El JSON completo es la fuente de referencia.
 
@@ -175,7 +175,7 @@ GHSA y el SLO histórico Python no forman parte del alcance de cierre nativo act
 
 CyberDailyLog mantiene separados los datos estructurados, el contexto de analistas y la conversación comunitaria. No ejecuta exploits, descarga malware, elude controles de acceso ni imprime credenciales.
 
-[Metodología CTI (EN)](docs/cti-reliability.md) · [Metodología de puntuación (EN)](docs/scoring-methodology.md) · [Privacidad y derechos](docs/privacy-and-copyright.es.md) · [Contribuir (EN)](CONTRIBUTING.md).
+[Metodología CTI (EN)](docs/cti-reliability.md) · [Metodología de puntuación (EN)](docs/scoring-methodology.md) · [Privacidad y derechos](docs/privacy-and-copyright.es.md) · [Contribuir](CONTRIBUTING.es.md).
 
 ## Proyectos de aprendizaje relacionados
 
