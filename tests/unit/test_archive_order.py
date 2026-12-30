@@ -75,3 +75,56 @@ def test_conflicting_previous_json_archive_fails_safely(tmp_path: Path):
         write_json(make_report(19, "CVE-2026-00019"), tmp_path)
 
     assert (tmp_path / "latest.json").read_text(encoding="utf-8") == original_latest
+
+
+def test_published_links_match_the_dated_artifacts_and_keep_markdown_byte_parity(tmp_path: Path):
+    first = make_report(18, "CVE-2026-00018")
+    second = make_report(19, "CVE-2026-00019")
+    write_markdown(first, tmp_path)
+    write_json(first, tmp_path)
+    folder = tmp_path / "archive" / "2026" / "07"
+    first_md = (folder / "2026-07-18.md").read_bytes()
+    assert first_md == (tmp_path / "latest.md").read_bytes()
+
+    base = "https://github.com/JimBLogic/CyberDailyLog/blob/main/reports"
+    rendered = first_md.decode("utf-8")
+    assert f"[Dated JSON]({base}/archive/2026/07/2026-07-18.json)" in rendered
+    assert f"[Dated source health]({base}/archive/2026/07/2026-07-18-source-health.json)" in rendered
+    assert f"[Current compact feed (not dated)]({base}/portfolio-feed.json)" in rendered
+    assert "[Archive](https://github.com/JimBLogic/CyberDailyLog/tree/main/reports/archive)" in rendered
+    assert (folder / "2026-07-18.json").is_file()
+    assert (folder / "2026-07-18-source-health.json").is_file()
+    assert "](latest.json)" not in rendered
+    assert "](source-health.json)" not in rendered
+
+    write_markdown(second, tmp_path)
+    write_json(second, tmp_path)
+    assert (folder / "2026-07-18.md").read_bytes() == first_md
+    assert (folder / "2026-07-19.md").read_bytes() == (tmp_path / "latest.md").read_bytes()
+    assert f"{base}/archive/2026/07/2026-07-19.json" in (tmp_path / "latest.md").read_text()
+
+
+def test_legacy_archive_remains_unchanged_when_next_edition_is_written(tmp_path: Path):
+    legacy = (
+        "# CyberDailyLog — Daily Blue Team Brief · 2026-07-18\n\n"
+        "[Full JSON](latest.json) · [Compact feed](portfolio-feed.json) · "
+        "[Source health](source-health.json) · [Archive](archive/)\n"
+    )
+    folder = tmp_path / "archive" / "2026" / "07"
+    folder.mkdir(parents=True)
+    (folder / "2026-07-18.md").write_text(legacy, encoding="utf-8")
+    (tmp_path / "latest.md").write_text(legacy, encoding="utf-8")
+    write_markdown(make_report(19, "CVE-2026-00019"), tmp_path)
+    assert (folder / "2026-07-18.md").read_text(encoding="utf-8") == legacy
+
+
+def test_conflicting_markdown_archive_still_fails_without_modifying_latest(tmp_path: Path):
+    first = make_report(18, "CVE-2026-00018")
+    write_markdown(first, tmp_path)
+    archive = tmp_path / "archive" / "2026" / "07" / "2026-07-18.md"
+    original_latest = (tmp_path / "latest.md").read_bytes()
+    archive.write_text("Conflicting historical content", encoding="utf-8")
+    with pytest.raises(ValueError, match="historical Markdown archive conflict"):
+        write_markdown(make_report(19, "CVE-2026-00019"), tmp_path)
+    assert (tmp_path / "latest.md").read_bytes() == original_latest
+    assert archive.read_text(encoding="utf-8") == "Conflicting historical content"
