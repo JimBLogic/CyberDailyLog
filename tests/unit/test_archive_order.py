@@ -76,6 +76,7 @@ def test_conflicting_previous_json_archive_fails_safely(tmp_path: Path):
 
     assert (tmp_path / "latest.json").read_text(encoding="utf-8") == original_latest
 
+
 def test_published_links_match_the_dated_artifacts_and_keep_markdown_byte_parity(tmp_path: Path):
     first = make_report(18, "CVE-2026-00018")
     second = make_report(19, "CVE-2026-00019")
