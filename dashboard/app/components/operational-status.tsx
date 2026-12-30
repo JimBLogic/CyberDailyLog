@@ -125,7 +125,7 @@ export function CtiHistory({item, language}: {item: Vulnerability; language: Lan
         <span>{stateSummary(event.previous, language)} → {stateSummary(event.current, language)}</span>
         <span>{event.sources.map((source, i) => <a key={source.url + i} href={source.url} target="_blank" rel="noreferrer">{source.name} ↗ </a>)}</span>
       </li>)}</ol>
-      {cti.historyCount > 8 ? <a href="https://github.com/JimBLogic/CyberDailyLog/blob/main/reports/cti-state.json" target="_blank" rel="noreferrer">{es ? "Ver historial completo" : "View full history"} ↗</a> : null}
+      {cti.historyCount > 8 ? <a href="https://raw.githubusercontent.com/JimBLogic/CyberDailyLog/main/reports/cti-state.json.gz" target="_blank" rel="noreferrer">{es ? "Descargar historial Python comprimido (.json.gz)" : "Download compressed Python history (.json.gz)"} ↗</a> : null}
     </details> : null}
   </section>;
 }
