@@ -34,14 +34,15 @@ export function TriageQueues({data, language, open}: {
   const es = language === "es", checked = kevAvailable(data);
   const items = data.vulnerabilities;
   const count = (q: Queue) => items.filter(v => inQueue(v, q, checked)).length;
+  const attentionCount = count("attention");
   if (!items.length) return <p role="status">{!data.generatedAt
     ? (es ? "Muestra no disponible" : "Sample unavailable")
     : (es ? "La última muestra no contiene CVE." : "No CVEs in the latest sample.")}</p>;
   return <section className="triage-queues" aria-label={es ? "Colas de revisión" : "Review queues"}>
-    <button onClick={() => open("attention")} disabled={!checked && !count("attention")}>
-      <strong>{checked || count("attention") ? count("attention") : "—"}</strong>
-      <span>{checked ? (es ? "Explotación conocida" : "Known exploitation") : (es ? "KEV sin verificar" : "KEV unverified")}
-        <small>{es ? "Consultar CISA KEV" : "Review CISA KEV"}</small></span>
+    <button onClick={() => open("attention")} disabled={!checked && !attentionCount}>
+      <strong>{checked || attentionCount ? attentionCount : "—"}</strong>
+      <span>{checked ? (es ? "Explotación conocida" : "Known exploitation") : attentionCount ? (es ? "Señales de explotación en la muestra" : "Exploitation signals in sample") : (es ? "KEV sin verificar" : "KEV unverified")}
+        <small>{checked ? (es ? "En esta muestra · consultar CISA KEV" : "In this sample · review CISA KEV") : attentionCount ? (es ? "KEV sin verificar · ver muestra" : "KEV unverified · view sample") : (es ? "No se puede determinar la cola" : "Queue cannot be determined")}</small></span>
     </button>
     <button onClick={() => open("critical")} disabled={!checked}>
       <strong>{checked ? count("critical") : "—"}</strong>

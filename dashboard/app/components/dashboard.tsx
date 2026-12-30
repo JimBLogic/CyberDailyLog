@@ -1186,6 +1186,7 @@ function recordDate(item: Vulnerability, language:Language, short=false) {
 
 function PriorityCard({
   checked,
+  native,
   item,
   language,
   onOpen,
@@ -1193,6 +1194,7 @@ function PriorityCard({
   item: Vulnerability;
   language: Language;
   checked: boolean;
+  native: boolean;
   onOpen: () => void;
 }) {
   const t = COPY[language];
@@ -1206,9 +1208,9 @@ function PriorityCard({
         <span>{item.id}</span>
       </button>
       <div className="priority-score-row">
-        <strong>{item.priorityScore.toFixed(1)}<small>/10</small></strong>
+        <strong>{item.priorityScore.toFixed(1)}<small>/10</small>{native && <small className="native-priority-caption">{language === "es" ? "Prioridad del modelo" : "Model priority"}</small>}</strong>
         <div>
-          <span>{severityLabel(item.severity, language)}</span>
+          <span>{native ? "CVSS · " : ""}{severityLabel(item.severity, language)}</span>
           <h2>{item.title}</h2>
         </div>
       </div>
@@ -1219,18 +1221,18 @@ function PriorityCard({
         </span>
         <span>
           <i>⌁</i>
-          {item.cisaKev ? "CISA KEV" : checked ? t.notKev : "KEV —"}
+          {item.cisaKev ? "CISA KEV" : checked ? (native ? (language === "es" ? "No constaba en esta edición" : "Not listed in this edition") : t.notKev) : (native ? (language === "es" ? "KEV sin verificar" : "KEV unverified") : "KEV —")}
         </span>
         <span>
           <i>◎</i>
-          {item.knownExploited ? t.exploited : checked ? t.noConfirmed : (language==="es"?"Sin verificar":"Unverified")}
+          {item.knownExploited ? t.exploited : checked ? (native ? (language==="es"?"Sin indicio en esta edición":"No signal in this edition") : t.noConfirmed) : (language==="es"?"Sin verificar":"Unverified")}
         </span>
         <span>
           <i>□</i>
           {recordDate(item, language, true)}
         </span>
       </div>
-      <p>{deadlineLabel(item.cisaDueDate, language)}{item.triageRequired ? (language === "es" ? " · Triaje forense requerido" : " · Forensics triage required") : ""}</p>
+      <p>{deadlineLabel(item.cisaDueDate, language)}{native && item.cisaDueDate && !deadlineLabel(item.cisaDueDate, language).includes("CISA") ? " · CISA" : ""}{item.triageRequired ? (native ? (language === "es" ? " · Triaje forense indicado por CISA" : " · Forensic triage indicated by CISA") : (language === "es" ? " · Triaje forense requerido" : " · Forensics triage required")) : ""}</p>
       <p className="priority-summary">{item.summary}</p>
       <div className="priority-footer">
         <button className="text-action" onClick={onOpen}>
@@ -1863,7 +1865,7 @@ function VulnerabilityList({
       </div>
       <div className="list-summary" role="status" aria-live="polite">
         <span>{t.showing} <strong>{items.length}</strong> / {data.vulnerabilities.length} {t.items}</span>
-        <span className="dataset-scope" id="severity-scope">{language === "es" ? "Severidades de esta selección; exporta JSON para ver los datos." : "Severities in this selection; export JSON to inspect the data."}</span>
+        <span className="dataset-scope" id="severity-scope">{data.dataMode === "sites-native" ? (language === "es" ? "Número: prioridad del modelo (0–10). Etiqueta: severidad CVSS. Exporta JSON para ver todos los datos." : "Number: model priority (0–10). Label: CVSS severity. Export JSON to inspect all data.") : (language === "es" ? "Severidades de esta selección; exporta JSON para ver los datos." : "Severities in this selection; export JSON to inspect the data.")}</span>
         {(query || severity !== "ALL" || queue !== "all" || watchOnly) ? (
           <button type="button" className="reset-filters" onClick={() => { reset(); searchRef.current?.focus(); }}>
             {language === "es" ? "Limpiar filtros" : "Clear filters"}
@@ -1883,8 +1885,8 @@ function VulnerabilityList({
               <Icon name="star" size={18} />
             </button>
             <div className={`severity-marker ${severityClass(item.severity)}`}>
-              <span>{item.priorityScore.toFixed(1)}</span>
-              <small>{severityLabel(item.severity, language)}</small>
+              <span className={data.dataMode === "sites-native" ? "native-marker-priority" : undefined}>{data.dataMode === "sites-native" && <small>{language === "es" ? "Prioridad" : "Priority"}</small>}{item.priorityScore.toFixed(1)}</span>
+              <small>{data.dataMode === "sites-native" ? "CVSS · " : ""}{severityLabel(item.severity, language)}</small>
             </div>
             <button className="vulnerability-main" aria-label={`${t.details}: ${item.id} — ${item.title}`} onClick={() => onOpen(item)}>
               <span className="vulnerability-id">{item.id}</span>
@@ -1901,17 +1903,17 @@ function VulnerabilityList({
               </span>
             </button>
             <div className="vulnerability-flags">
-              {item.cisaDueDate ? <span className="flag critical">{deadlineLabel(item.cisaDueDate, language)}</span> : null}
-              {item.triageRequired ? <span className="flag critical">{language === "es" ? "Triaje requerido" : "Triage required"}</span> : null}
+              {item.cisaDueDate ? <span className="flag critical">{deadlineLabel(item.cisaDueDate, language)}{data.dataMode === "sites-native" && !deadlineLabel(item.cisaDueDate, language).includes("CISA") ? " · CISA" : ""}</span> : null}
+              {item.triageRequired ? <span className="flag critical">{data.dataMode === "sites-native" ? (language === "es" ? "Triaje indicado por CISA" : "Triage indicated by CISA") : (language === "es" ? "Triaje requerido" : "Triage required")}</span> : null}
               {item.cisaKev ? <span className="flag critical">KEV{item.kevDateAdded ? ` · ${item.kevDateAdded}` : ""}</span> : null}
               {item.knownExploited ? <span className="flag critical">{t.exploited}</span> : null}
               {item.knownRansomwareUse ? <span className="flag critical">{t.ransomware}</span> : null}
-              {!attentionItem(item) ? <span className="flag neutral">{checked ? t.noConfirmed : (language==="es"?"KEV sin verificar":"KEV unverified")}</span> : null}
+              {!attentionItem(item) ? <span className="flag neutral">{checked ? (data.dataMode === "sites-native" ? (language === "es" ? "Sin indicio en esta edición" : "No signal in this edition") : t.noConfirmed) : (language==="es"?"KEV sin verificar":"KEV unverified")}</span> : null}
             </div>
           </article>
         ))}
         {!items.length ? <div className="empty-state">{!data.generatedAt ? (language==="es"?"Muestra no disponible":"Sample unavailable") :
-          queue==="critical" && !checked ? (language==="es"?"Falta verificar KEV":"KEV unverified") :
+          queue==="critical" && !checked ? (language==="es"?"Falta verificar KEV. Cambia a la muestra completa para revisar CVSS.":"KEV unverified. Browse the full sample to review CVSS.") :
           !data.vulnerabilities.length ? (language==="es"?"Muestra vacía":"Empty sample") : t.empty}</div> : null}
       </div>
     </section>
@@ -2478,6 +2480,7 @@ function ArchiveIntro({ view, language }: { view: View; language: Language }) {
 
 function DetailDialog({
   native,
+  kevChecked,
   comparison,
   item,
   language,
@@ -2489,6 +2492,7 @@ function DetailDialog({
   language: Language;
   onClose: () => void;
   native: boolean;
+  kevChecked: boolean;
   comparison?: DashboardData["nativeSampleComparison"];
   watched: boolean;
   onWatchlist: () => void;
@@ -2572,7 +2576,8 @@ function DetailDialog({
           </div>
           <div>
             <span>CISA KEV</span>
-            <strong>{item.cisaKev ? t.yes : "—"}</strong>
+            <strong>{item.cisaKev ? (native ? (language === "es" ? "Sí · en esta edición" : "Yes · in this edition") : t.yes) : native ? (kevChecked ? (language === "es" ? "No constaba en esta edición" : "Not listed in this edition") : (language === "es" ? "Sin verificar" : "Unverified")) : "—"}</strong>
+            {native && item.cisaKev && !kevChecked && <small className="dialog-kev-scope">{language === "es" ? "KEV sin verificar en el último intento" : "KEV unverified in latest attempt"}</small>}
           </div>
         </div>
         <div className="dialog-body">
@@ -2624,6 +2629,86 @@ function DetailDialog({
   );
 }
 
+/** Compact opening brief, drawing only on the current render input and archived comparisons. */
+function NativeFirstBrief({
+  data, language, freshness, closeConfirmed, health, onReview, onView, onAdvanced,
+}: {
+  data: DashboardData;
+  language: Language;
+  freshness: ReturnType<typeof sitesFreshness>;
+  closeConfirmed: boolean;
+  health: string;
+  onReview: (queue: Queue) => void;
+  onView: (view: View) => void;
+  onAdvanced: () => void;
+}) {
+  const es = language === "es";
+  const labels = es ? {
+    current: "Recopilación vigente", pending: "Cierre pendiente", stale: "Datos anteriores",
+    failed: "Actualización sin confirmar", unavailable: "Sin recopilación válida",
+  } : {
+    current: "Current collection", pending: "Close pending", stale: "Older data",
+    failed: "Update unconfirmed", unavailable: "No valid collection",
+  };
+  const comparison = data.nativeSampleComparison?.basis === "verified-daily-samples" ? data.nativeSampleComparison : undefined;
+  const late = closeConfirmed && !!data.nativeDaily?.publishedAt &&
+    Date.parse(data.nativeDaily.publishedAt) > Date.parse(data.nativeDaily.deadlineAt);
+  return (
+    <section className="native-first-brief" aria-labelledby="daily-triage-title">
+      <header className="native-first-heading">
+        <div>
+          <span className="eyebrow">{es ? "Lectura simple · Blue Team" : "Simple view · Blue Team"}</span>
+          <h1 id="daily-triage-title">{es ? "Triaje diario" : "Daily triage"}</h1>
+          <p>{es ? "Revisa primero la explotación conocida y contrasta tus productos y versiones con los avisos originales." : "Review known exploitation first and compare your products and versions with the original advisories."}</p>
+          <p>{es ? "Selección de hasta 160 CVE en el informe, no un escaneo de tus dispositivos. — en una métrica significa sin dato, no cero." : "A selection of up to 160 CVEs in the report, not a scan of your devices. — in a metric means unavailable, not zero."}</p>
+        </div>
+      </header>
+      <dl className="native-first-status" aria-label={es ? "Estado y alcance del informe" : "Report status and scope"}>
+        <div data-brief-status={freshness}>
+          <dt>{es ? "Recopilación" : "Collection"}</dt>
+          <dd><strong>{labels[freshness]}</strong><small>{sitesCollectedAt(data.generatedAt, language)} (Madrid)</small></dd>
+        </div>
+        <div data-brief-close={closeConfirmed ? "verified" : "unverified"} data-brief-timing={closeConfirmed ? (late ? "late" : "on-time") : "unknown"}>
+          <dt>{es ? "Cierre archivado" : "Archived close"}</dt>
+          <dd><strong>{closeConfirmed ? (late ? (es ? "Verificado · fuera de plazo de la edición" : "Verified · after edition deadline") : (es ? "Verificado · en plazo de la edición" : "Verified · within edition deadline")) : (es ? "Sin confirmar" : "Unconfirmed")}</strong>
+            <small>{closeConfirmed && data.nativeDaily?.publishedAt
+              ? sitesCollectedAt(data.nativeDaily.publishedAt, language) + " (Madrid)"
+              : (es ? "La recopilación no acredita el cierre." : "Collection does not prove a close.")}</small>
+          </dd>
+        </div>
+        <div>
+          <dt>{es ? "Salud de las fuentes" : "Source health"}</dt>
+          <dd><strong>{health}</strong><small>{es ? "Estado del último intento de recopilación; no en tiempo real." : "Latest collection attempt status; not real-time."}</small></dd>
+        </div>
+      </dl>
+      <TriageQueues data={data} language={language} open={onReview} />
+      <details className="native-first-legend">
+        <summary>{es ? "¿Qué significan KEV, CVSS y EPSS?" : "What do KEV, CVSS and EPSS mean?"}</summary>
+        <p>{es ? "KEV registra explotación conocida; CVSS describe severidad técnica; EPSS estima probabilidad de explotación durante los próximos 30 días. Ninguna señal confirma por sí sola que tu equipo esté afectado." : "KEV records known exploitation; CVSS describes technical severity; EPSS estimates exploitation probability over the next 30 days. No signal alone confirms that your device is affected."}</p>
+      </details>
+      <section className="native-first-changes" aria-labelledby="brief-changes-title" data-brief-comparison={comparison ? "verified" : "unavailable"}>
+        <h2 id="brief-changes-title">{es ? "Cambios entre cierres verificados" : "Changes between verified closes"}</h2>
+        {comparison ? <>
+          <p><time dateTime={comparison.previousDate}>{comparison.previousDate}</time> → <time dateTime={comparison.currentDate}>{comparison.currentDate}</time></p>
+          <dl className="native-first-counts">
+            <div><dt>{es ? "Entran" : "Entered"}</dt><dd>{comparison.entered}</dd></div>
+            <div><dt>{es ? "Salen" : "Left"}</dt><dd>{comparison.left}</dd></div>
+            <div><dt>{es ? "Evidencia modificada" : "Evidence changed"}</dt><dd>{comparison.changedEvidence}</dd></div>
+          </dl>
+          <p>{es ? "Comparación de dos selecciones archivadas, no de todo el catálogo. Salir de la selección no implica resolución." : "Comparison of two archived selections, not the entire catalog. Leaving the selection does not mean a CVE is fixed."}</p>
+        </> : <p>{es ? "No hay una comparación verificada disponible; los cambios son desconocidos." : "No verified comparison available; changes are unknown."}</p>}
+        {data.nativeRuntime?.historyReadComplete === false && <p>{es ? "Verificación del histórico incompleta; solo se muestran archivos contrastados." : "History verification incomplete; only verified archives are shown."}</p>}
+      </section>
+      <nav className="native-first-links" aria-label={es ? "Profundizar en la evidencia" : "Explore the evidence"}>
+        <button type="button" className="button primary compact" aria-controls="native-advanced" onClick={onAdvanced}>{es ? "Abrir panel avanzado" : "Open advanced panel"}</button>
+        <button type="button" className="button secondary compact" onClick={() => onView("sources")}>{es ? "Fuentes y cobertura" : "Sources and coverage"}</button>
+        <button type="button" className="button secondary compact" onClick={() => onView("methodology")}>{es ? "Metodología" : "Methodology"}</button>
+        <button type="button" className="button secondary compact" onClick={() => onView("engineering")}>{es ? "Histórico y proyecto" : "History and project"}</button>
+      </nav>
+    </section>
+  );
+}
+
 export function Dashboard({ initialData, renderedAt }: { initialData: DashboardData; renderedAt: number }) {
   const [data, setData] = useState(initialData);
   const [view, setView] = useState<View>("overview");
@@ -2642,6 +2727,7 @@ export function Dashboard({ initialData, renderedAt }: { initialData: DashboardD
   const [refreshAttempt, setRefreshAttempt] = useState(0);
   const requestInFlight = useRef(false);
   const contentRef = useRef<HTMLElement>(null);
+  const advancedRef = useRef<HTMLDetailsElement>(null);
   const t = COPY[language];
 
   useEffect(() => {
@@ -2794,12 +2880,74 @@ export function Dashboard({ initialData, renderedAt }: { initialData: DashboardD
     ["engineering", t.engineering],
   ];
 
+  const nativeOverview = native && view === "overview";
+  const freshness = native ? sitesFreshness(data, clock ?? renderedAt) : null;
+  const showFreshness = native && (freshness !== "current" || data.pipelineStatus !== "operational");
+  const dailyPicks = view === "overview" && !!topItem && (<section className="daily-picks" aria-labelledby="daily-picks-title">
+            <div className="daily-picks-heading"><div><span className="eyebrow">01 / {language === "es" ? "Lectura rápida" : "Quick read"}</span><h2 id="daily-picks-title">{language === "es" ? "En el foco" : "In focus"}</h2><p>{language === "es" ? "Selección por prioridad del último informe disponible. Abre cada expediente para comprobar sus fuentes." : "Ranked selection from the latest available report. Open each case to check its sources."}</p></div><button className="button secondary compact" onClick={() => review("all")}>{t.allIntel} <Icon name="arrow" size={16} /></button></div>
+            <div className="daily-picks-grid">{[...data.vulnerabilities].sort((a,b) => b.priorityScore - a.priorityScore).slice(0,3).map((item,index) => <button className="daily-pick" key={item.id} onClick={() => setSelected(item)}><span className="pick-number">0{index+1}</span><span className="pick-content"><span className="pick-id">{item.id}</span><strong>{item.title}</strong><span className="pick-signals"><span>CVSS {item.cvssScore?.toFixed(1) ?? "—"}</span><span>EPSS {percent(item.epssScore)}</span><span>{item.cisaKev ? `KEV ${t.yes}` : native ? (kevAvailable(data) ? (es ? "No constaba en KEV en esta edición" : "Not listed in KEV in this edition") : (es ? "KEV sin verificar" : "KEV unverified")) : "KEV —"}</span></span><span className="pick-open">{t.details} ↗</span></span></button>)}</div>
+          </section>);
+  const overviewDetails = view === "overview" ? (<>
+          <section className={native ? "hero-grid native-overview-context" : "hero-grid"}>
+            <div className="hero-left">
+              <div className="hero-top">
+                <div className="hero-copy">
+                  <span className="eyebrow">{t.eyebrow}</span>
+                  {native ? <h2>{es ? "Contexto y distribución" : "Context and distribution"}</h2> : <h1>{t.heroA}<br />{t.heroB}</h1>}
+                  <p>{native ? (es ? "Comprueba qué productos usas, contrasta la versión afectada y revisa primero la explotación conocida." : "Check the products you use, verify affected versions and review known exploitation first.") : t.heroText}</p>
+                  <div className="hero-actions">
+                    <button className="button primary" onClick={() => review("all")}>
+                      <Icon name="database" /> {t.openBrief}
+                    </button>
+                    <button className="button secondary" onClick={() => navigate("methodology")}>
+                      <span className="button-info">i</span> {t.how}
+                    </button>
+                  </div>
+                </div>
+                <div className="briefing-art"><ArchiveArt name="01-briefing" eager={!native} /><span>{language === "es" ? "ARCHIVO DE SEÑALES / EDICIÓN DIARIA" : "SIGNAL ARCHIVE / DAILY EDITION"}</span></div>
+              </div>
+              {!unavailable && <RiskDistribution data={data} language={language} />}
+            </div>
+            {topItem ? (
+              <PriorityCard checked={kevAvailable(data)} native={native} item={topItem} language={language} onOpen={() => setSelected(topItem)} />
+            ) : null}
+          </section>
+          {native ? <ChangeLog comparison={comparison} language={language}
+            onOpen={sameEdition(data) ? setSelectedId : undefined} /> : null}
+          {!unavailable && <MetricStrip data={data} language={language} now={clock} />}
+          {!native && dailyPicks}
+          <details className="operations-disclosure"><summary><span>{language === "es" ? "Estado y cobertura del informe" : "Report status and coverage"}</span><span>{language === "es" ? "Ver mediciones" : "View measurements"} +</span></summary><div className="operations-content"><Pipeline language={language} status={data.pipelineStatus} dataMode={data.dataMode} /><DataDelivery data={data} language={language} now={clock} /><OperationalStatus data={data} language={language} now={clock} /></div></details>
+          <SourceRail sources={data.sourceHealth} language={language} now={clock} />
+          <div className="below-fold-grid">
+            {native ? <NativeHistory history={data.history} language={language} /> : <HistoryChart
+              history={
+                data.dataMode === "live" ? data.history : data.history.slice(-1)
+              }
+              language={language}
+            />}
+            {!unavailable && <aside className="attention-panel">
+              <span className="section-label">{t.immediateAttention}</span>
+              <strong>{kevAvailable(data) || data.immediateAttentionCount ? data.immediateAttentionCount : "—"}</strong>
+              <p>
+                {data.immediateAttentionCount
+                  ? `${data.immediateAttentionCount} ${t.immediateCount}`
+                  : !kevAvailable(data) || (native && data.coverageState === "insufficient") ? (language === "es" ? "Cobertura insuficiente para descartar señales de explotación." : "Insufficient coverage to rule out exploitation signals.") : native ? (language === "es" ? "No se observaron señales de explotación en esta muestra; no descarta explotación." : "No exploitation signals were observed in this sample; exploitation is not ruled out.") : t.noImmediate}
+              </p>
+              <button disabled={!kevAvailable(data) && !data.immediateAttentionCount} onClick={() => review("attention")}>
+                {t.attentionOnly} <Icon name="arrow" size={17} />
+              </button>
+            </aside>}
+          </div>
+          {!native && <SignalDesk data={data} language={language} />}
+          {data.dataMode === "sites-native" ? <SitesStatus data={data} language={language} now={clock} /> : <InterviewProof data={data} language={language} />}
+  </>) : null;
+
   return (
     <>
       <a className="skip-link" href="#main-content" onClick={e=>{e.preventDefault();contentRef.current?.focus();}}>
         {language === "es" ? "Saltar al contenido" : "Skip to content"}
       </a>
-      <div className="site-shell">
+      <div className="site-shell" data-native-triage={native ? "true" : undefined}>
       <header className="masthead">
         <button type="button" className="wordmark" onClick={() => navigate("overview")}>
           CyberDailyLog
@@ -2861,72 +3009,30 @@ export function Dashboard({ initialData, renderedAt }: { initialData: DashboardD
       </header>
 
       <main id="main-content" ref={contentRef} tabIndex={-1}>
-      <SourceAttribution language={language} native={native} />
+      {!nativeOverview && <SourceAttribution language={language} native={native} />}
       {notice ? <div className="toast" role="status">{notice}</div> : null}
 
-      {native && (sitesFreshness(data,clock??renderedAt)!=="current" || data.pipelineStatus!=="operational") &&
+      {!nativeOverview && showFreshness &&
           <FreshnessBanner data={data} language={language} now={clock} refreshing={refreshing} onRefresh={() => void refreshData(true)} />}
       {view === "overview" ? (
         <div className="overview-view">
-          {native && <TriageQueues data={data} language={language} open={review} />}
-          <section className="hero-grid">
-            <div className="hero-left">
-              <div className="hero-top">
-                <div className="hero-copy">
-                  <span className="eyebrow">{t.eyebrow}</span>
-                  <h1>
-                    {native ? (es ? "Triaje diario" : "Daily triage") : t.heroA}
-                    {!native && <><br />{t.heroB}</>}
-                  </h1>
-                  <p>{native ? (es ? "Comprueba qué productos usas, contrasta la versión afectada y revisa primero la explotación conocida." : "Check the products you use, verify affected versions and review known exploitation first.") : t.heroText}</p>
-                  <div className="hero-actions">
-                    <button className="button primary" onClick={() => review("all")}>
-                      <Icon name="database" /> {t.openBrief}
-                    </button>
-                    <button className="button secondary" onClick={() => navigate("methodology")}>
-                      <span className="button-info">i</span> {t.how}
-                    </button>
-                  </div>
-                </div>
-                <div className="briefing-art"><ArchiveArt name="01-briefing" eager /><span>{language === "es" ? "ARCHIVO DE SEÑALES / EDICIÓN DIARIA" : "SIGNAL ARCHIVE / DAILY EDITION"}</span></div>
-              </div>
-              {!unavailable && <RiskDistribution data={data} language={language} />}
-            </div>
-            {topItem ? (
-              <PriorityCard checked={kevAvailable(data)} item={topItem} language={language} onOpen={() => setSelected(topItem)} />
-            ) : null}
-          </section>
-          {native ? <ChangeLog comparison={comparison} language={language}
-            onOpen={sameEdition(data) ? setSelectedId : undefined} /> : null}
-          {!unavailable && <MetricStrip data={data} language={language} now={clock} />}
-          {!!topItem && <section className="daily-picks" aria-labelledby="daily-picks-title">
-            <div className="daily-picks-heading"><div><span className="eyebrow">01 / {language === "es" ? "Lectura rápida" : "Quick read"}</span><h2 id="daily-picks-title">{language === "es" ? "En el foco" : "In focus"}</h2><p>{language === "es" ? "Selección por prioridad del último informe disponible. Abre cada expediente para comprobar sus fuentes." : "Ranked selection from the latest available report. Open each case to check its sources."}</p></div><button className="button secondary compact" onClick={() => review("all")}>{t.allIntel} <Icon name="arrow" size={16} /></button></div>
-            <div className="daily-picks-grid">{[...data.vulnerabilities].sort((a,b) => b.priorityScore - a.priorityScore).slice(0,3).map((item,index) => <button className="daily-pick" key={item.id} onClick={() => setSelected(item)}><span className="pick-number">0{index+1}</span><span className="pick-content"><span className="pick-id">{item.id}</span><strong>{item.title}</strong><span className="pick-signals"><span>CVSS {item.cvssScore?.toFixed(1) ?? "—"}</span><span>EPSS {percent(item.epssScore)}</span><span>KEV {item.cisaKev ? t.yes : "—"}</span></span><span className="pick-open">{t.details} ↗</span></span></button>)}</div>
-          </section>}
-          <details className="operations-disclosure"><summary><span>{language === "es" ? "Estado y cobertura del informe" : "Report status and coverage"}</span><span>{language === "es" ? "Ver mediciones" : "View measurements"} +</span></summary><div className="operations-content"><Pipeline language={language} status={data.pipelineStatus} dataMode={data.dataMode} /><DataDelivery data={data} language={language} now={clock} /><OperationalStatus data={data} language={language} now={clock} /></div></details>
-          <SourceRail sources={data.sourceHealth} language={language} now={clock} />
-          <div className="below-fold-grid">
-            {native ? <NativeHistory history={data.history} language={language} /> : <HistoryChart
-              history={
-                data.dataMode === "live" ? data.history : data.history.slice(-1)
+          {native && freshness && <>
+            <NativeFirstBrief data={data} language={language} freshness={freshness} closeConfirmed={verifiedNativeClose(data)} health={nativeHealthLabel(data, language)} onReview={review} onView={navigate} onAdvanced={() => {
+              const panel = advancedRef.current;
+              if (panel) {
+                panel.open = true;
+                panel.querySelector("summary")?.focus();
               }
-              language={language}
-            />}
-            {!unavailable && <aside className="attention-panel">
-              <span className="section-label">{t.immediateAttention}</span>
-              <strong>{kevAvailable(data) || data.immediateAttentionCount ? data.immediateAttentionCount : "—"}</strong>
-              <p>
-                {data.immediateAttentionCount
-                  ? `${data.immediateAttentionCount} ${t.immediateCount}`
-                  : !kevAvailable(data) || (native && data.coverageState === "insufficient") ? (language === "es" ? "Cobertura insuficiente para descartar señales de explotación." : "Insufficient coverage to rule out exploitation signals.") : t.noImmediate}
-              </p>
-              <button disabled={!kevAvailable(data) && !data.immediateAttentionCount} onClick={() => review("attention")}>
-                {t.attentionOnly} <Icon name="arrow" size={17} />
-              </button>
-            </aside>}
-          </div>
-          <SignalDesk data={data} language={language} />
-          {data.dataMode === "sites-native" ? <SitesStatus data={data} language={language} now={clock} /> : <InterviewProof data={data} language={language} />}
+            }} />
+            <SourceAttribution language={language} native={native} />
+            {showFreshness && <FreshnessBanner data={data} language={language} now={clock} refreshing={refreshing} onRefresh={() => void refreshData(true)} />}
+            {dailyPicks}
+          </>}
+          {native ? <details id="native-advanced" ref={advancedRef} className="native-advanced-details">
+            <summary>{es ? "Avanzado · gráficos, histórico y mediciones" : "Advanced · charts, history and measurements"}</summary>
+            {overviewDetails}
+          </details> : overviewDetails}
+          {native && <SignalDesk data={data} language={language} />}
         </div>
       ) : null}
 
@@ -2983,6 +3089,7 @@ export function Dashboard({ initialData, renderedAt }: { initialData: DashboardD
       {selected ? (
         <DetailDialog
           native={native}
+          kevChecked={kevAvailable(data)}
           item={selected}
           comparison={sameEdition(data) ? comparison : undefined}
           language={language}
