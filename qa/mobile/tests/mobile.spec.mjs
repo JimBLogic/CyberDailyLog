@@ -51,13 +51,50 @@ test('public mobile journey: layout, touch navigation, search, detail, recovery'
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     await audit(hash);
   }
-  const recovery = page.locator('summary').filter({ hasText: 'Intento inicial observado y reintentos' });
+  // The published dashboard is Sites-native, not the historical Actions view.
+  // Read only the saved dashboard; never call the collection endpoint here.
+  const saved = await page.request.get('/api/dashboard');
+  expect(saved.ok()).toBe(true);
+  const snapshot = await saved.json();
+  expect(snapshot.dataMode).toBe('sites-native');
+  const daily = snapshot.nativeDaily;
+  expect(daily, 'native daily evidence is required for this journey').toBeTruthy();
+  const attempts = daily.attempts;
+  expect(Array.isArray(attempts)).toBe(true);
+  const published = attempts.filter(row => row.outcome === 'published');
+  if (daily.coreComplete && daily.publicationId) {
+    expect(published, 'complete edition must have one matching published attempt').toHaveLength(1);
+    expect(published[0].publication_id).toBe(daily.publicationId);
+    expect(published[0].finished_at).toBe(daily.publishedAt);
+  }
+  const panel = page.locator('.reliability-panel').filter({ has: page.getByRole('heading', { name: 'Cierre diario en Sites', exact: true }) });
+  await expect(panel).toBeVisible();
+  const recovery = panel.locator('summary').filter({ hasText: 'Intentos y recuperación observados' });
   await expect(recovery).toBeVisible();
   await recovery.tap();
-  const region = page.getByRole('region', { name: 'Telemetría de recuperación' });
+  const region = panel.getByRole('region', { name: 'Intentos diarios en Sites' });
   await expect(region).toBeVisible();
   await expect(region.locator('thead th')).toHaveText(['run_id','trigger','started_at','finished_at','outcome','recovered_from','publication_id']);
   await expect(region).toHaveAttribute('tabindex', '0');
-  await audit('recovery');
+  await expect(region.locator('caption')).toHaveText(daily.publicationId ?? daily.date);
+  await expect(region.locator('tbody tr')).toHaveCount(attempts.length);
+  for (const [index, row] of attempts.entries()) {
+    await expect(region.locator('tbody tr').nth(index).locator('th,td')).toHaveText([
+      row.run_id, row.trigger, row.started_at, row.finished_at, row.outcome,
+      row.recovered_from ?? '—', row.publication_id ?? '—',
+    ]);
+  }
+  await audit('recovery-es');
+  await page.getByRole('button', { name: 'English', exact: true }).tap();
+  await expect(page.getByRole('heading', { name: 'Sites daily close', exact: true })).toBeVisible();
+  const english = page.getByRole('region', { name: 'Sites daily attempts' });
+  // Switching language may preserve or reset the native details disclosure.
+  if (!(await english.isVisible())) {
+    await page.locator('summary').filter({ hasText: 'Observed attempts and recovery' }).tap();
+  }
+  await expect(english).toBeVisible();
+  await expect(english.locator('caption')).toHaveText(daily.publicationId ?? daily.date);
+  await expect(english.locator('tbody tr')).toHaveCount(attempts.length);
+  await audit('recovery-en');
   expect(errors, 'uncaught application errors').toEqual([]);
 });
