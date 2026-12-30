@@ -15,11 +15,17 @@ async function dismiss(page) {
 }
 async function confirm(page, locale, view, sample = null) {
   await expect(page.locator('html')).toHaveAttribute('lang', locale);
+  await expect(page).toHaveTitle(locale === 'es'
+    ? 'CyberDailyLog — Inteligencia Blue Team diaria'
+    : 'CyberDailyLog — Daily Blue Team intelligence');
   await expect(selectLanguage(page, locale)).toHaveAttribute('aria-pressed', 'true');
   await expect(navLink(page, locale, view)).toHaveAttribute('aria-current', 'page');
   await expect(nav(page).locator('[aria-current="page"]')).toHaveCount(1);
   await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  if (view === 'overview') await expect(page.locator('.native-first-brief h1')).toHaveText(locale === 'es'
+    ? 'Revisión diaria de vulnerabilidades'
+    : 'Daily vulnerability review');
   expect(new URL(page.url()).searchParams.get('lang')).toBe(locale);
   if (sample !== null) expect(new URL(page.url()).searchParams.get('example')).toBe(sample);
 }
@@ -116,9 +122,20 @@ test('English first; bilingual queries, keyboard, history, links and layout', as
   await confirm(page, 'en', 'sources', 'keep');
   await expect(page.locator('#main-content')).toBeFocused();
 
+  // Read only the saved synthetic dashboard; verify the excluded source's
+  // presentation when the fixture actually contains that source record.
+  const snapshotResponse = await page.request.get(origin + '/api/dashboard');
+  expect(snapshotResponse.ok()).toBe(true);
+  const snapshot = await snapshotResponse.json();
+  const excludedGhsa = snapshot.sourceHealth.some(source => source.source === 'github_advisories' &&
+    source.error === 'Not collected in the Sites-native phase');
+  await info.attach('excluded-ghsa-source', {body: JSON.stringify({fixtureIncludesExcludedSource: excludedGhsa}), contentType: 'application/json'});
+  if (excludedGhsa) await expect(page.locator('.source-table')).toContainText('GitHub Advisories · outside independent collection scope');
+
   await selectLanguage(page, 'es').focus();
   await page.keyboard.press('Enter');
   await confirm(page, 'es', 'sources', 'keep');
+  if (excludedGhsa) await expect(page.locator('.source-table')).toContainText('GitHub Advisories · fuera del alcance independiente');
   expect(await page.evaluate(key=>localStorage.getItem(key), languageKey)).toBe('es');
   expect(new URL(page.url()).hash).toBe('#sources');
   await layout(page, info, 'es-sources');

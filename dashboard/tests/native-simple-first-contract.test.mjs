@@ -129,8 +129,8 @@ test("fixed Madrid daylight-saving fixture distinguishes collection, archival cl
   assert.equal(window.deadlineAt, deadlineAt);
   assert.equal(window.due, true);
   const copy = {
-    es: ["Triaje diario", "Recopilación vigente", "Cierre archivado", "Operativo · alcance nativo"],
-    en: ["Daily triage", "Current collection", "Archived close", "Operational · native scope"],
+    es: ["Revisión diaria de vulnerabilidades", "Recopilación vigente", "Cierre archivado", "Operativo · alcance nativo"],
+    en: ["Daily vulnerability review", "Current collection", "Archived close", "Operational · native scope"],
   };
   for (const language of ["es", "en"]) {
     const html = render(fixture(), language);
@@ -140,7 +140,7 @@ test("fixed Madrid daylight-saving fixture distinguishes collection, archival cl
     assert.match(html, /data-brief-close="verified"/);
     assert.match(html, /data-brief-timing="on-time"/);
     assert.ok(html.includes(language === "es" ? "Verificado · en plazo" : "Verified · within edition deadline"));
-    assert.ok(html.includes(language === "es" ? "Selección de hasta 160 CVE en el informe, no un escaneo" : "A selection of up to 160 CVEs in the report, not a scan"));
+    assert.ok(html.includes(language === "es" ? "El informe selecciona hasta 160 registros CVE (identificadores públicos de vulnerabilidades conocidas), no escanea tus dispositivos." : "The report selects up to 160 CVE records (public identifiers for known vulnerabilities); it does not scan your devices."));
     assert.ok(html.includes(language === "es" ? "sin dato, no cero" : "unavailable, not zero"));
     assert.ok(html.includes(language === "es" ? "Estado del último intento de recopilación; no en tiempo real." : "Latest collection attempt status; not real-time."));
     assert.ok(html.includes(language === "es" ? "¿Qué significan KEV, CVSS y EPSS?" : "What do KEV, CVSS and EPSS mean?"));
@@ -396,4 +396,37 @@ test("production advanced callback opens #native-advanced before focusing its su
   const noSummary = { open: false, querySelector() { return null; } };
   assert.doesNotThrow(() => invoke(noSummary), "a missing summary must not crash");
   assert.equal(noSummary.open, true);
+});
+
+const { dashboardDocumentTitle, lastAttemptDisplayLabel, sourceDisplayLabel } = load(
+  functionSource("dashboardDocumentTitle") + "\n" + functionSource("lastAttemptDisplayLabel") + "\n" + functionSource("sourceDisplayLabel") +
+  "\nexport { dashboardDocumentTitle, lastAttemptDisplayLabel, sourceDisplayLabel };",
+  { globals: { excludedNativeSource: source => source.source === "github_advisories" && source.error === "Not collected in the Sites-native phase" } },
+);
+
+test("dashboard document title matches EN/ES server metadata after language switch", () => {
+  const en = dashboardDocumentTitle("en");
+  const es = dashboardDocumentTitle("es");
+  assert.equal(en, "CyberDailyLog — Daily Blue Team intelligence");
+  assert.equal(es, "CyberDailyLog — Inteligencia Blue Team diaria");
+  assert.ok(read("../app/layout.tsx").includes('default: "' + en + '"'));
+  assert.ok(read("../app/page.tsx").includes('title = "' + es + '"'));
+  assert.match(dashboardSource, /document\.title = dashboardDocumentTitle\(language\)/);
+});
+
+test("last collection attempt display is bilingual and distinguishes missing from not attempted", () => {
+  const outcomes = ["collected", "partial", "failed", "busy", "not-attempted", undefined];
+  assert.deepEqual(outcomes.map(outcome => lastAttemptDisplayLabel(outcome, "en")), ["Collected", "Partial", "Failed", "In progress", "Not attempted", "—"]);
+  assert.deepEqual(outcomes.map(outcome => lastAttemptDisplayLabel(outcome, "es")), ["Recopilado", "Parcial", "Fallido", "En curso", "Sin intento", "—"]);
+});
+
+test("excluded GHSA label localizes display without modifying observed source fields", () => {
+  const label = "GitHub Advisories · fuera del alcance independiente";
+  const excluded = deepFreeze({ source: "github_advisories", label, error: "Not collected in the Sites-native phase" });
+  assert.equal(sourceDisplayLabel(excluded, "en"), "GitHub Advisories · outside independent collection scope");
+  assert.equal(sourceDisplayLabel(excluded, "es"), label);
+  assert.equal(excluded.label, label);
+  const included = deepFreeze({ ...excluded, label: "GitHub Advisories", error: "" });
+  assert.equal(sourceDisplayLabel(included, "en"), "GitHub Advisories");
+  assert.equal(sourceDisplayLabel(included, "es"), "GitHub Advisories");
 });

@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="675" viewBox="0 0 480 675" role="img" aria-labelledby="title desc" xml:lang="en">
+<title id="title">CyberDailyLog · share language and section</title>
+<desc id="desc">First use a valid language in the URL, otherwise a saved preference, otherwise English. The fragment selects the section. Example links point to English methodology and Spanish sources. Back and Forward restore earlier or later navigation states. Conceptual guide, not live data.</desc>
+<rect width="480" height="675" rx="16" fill="#f3f0e9"/>
+<text x="24" y="38" font-family="Arial,Helvetica,sans-serif" font-size="27" font-weight="750" fill="#14233e">CyberDailyLog</text>
+<text x="24" y="76" font-family="Arial,Helvetica,sans-serif" font-size="25" font-weight="750" fill="#14233e">Share exactly what you see</text>
+<text x="24" y="106" font-family="Arial,Helvetica,sans-serif" font-size="22" font-weight="500" fill="#14233e">Language + section in the URL</text>
+<rect x="18" y="126" width="444" height="176" rx="14" fill="#fff" stroke="#1747d1" stroke-width="2"/>
+<text x="34" y="158" font-family="Arial,Helvetica,sans-serif" font-size="23" font-weight="750" fill="#1747d1">Language selection order</text>
+<text x="34" y="199" font-family="Arial,Helvetica,sans-serif" font-size="22" font-weight="650" fill="#14233e">1  Valid URL: lang=en or lang=es</text>
+<text x="34" y="240" font-family="Arial,Helvetica,sans-serif" font-size="22" font-weight="650" fill="#14233e">2  Saved language on this device</text>
+<text x="34" y="281" font-family="Arial,Helvetica,sans-serif" font-size="22" font-weight="650" fill="#14233e">3  English (if neither applies)</text>
+<path d="M240 309v24m-8-8 8 8 8-8" stroke="#1747d1" stroke-width="3" fill="none"/>
+<rect x="18" y="340" width="444" height="192" rx="14" fill="#14233e"/>
+<text x="34" y="373" font-family="Arial,Helvetica,sans-serif" font-size="23" font-weight="750" fill="#a8bfff">Two shareable examples</text>
+<text x="34" y="407" font-family="Arial,Helvetica,sans-serif" font-size="22" font-weight="600" fill="#fff">English · Methodology</text>
+<text x="34" y="438" font-family="DejaVu Sans Mono,monospace" font-size="21" font-weight="600" fill="#fff">/?lang=en#methodology</text>
+<text x="34" y="475" font-family="Arial,Helvetica,sans-serif" font-size="22" font-weight="600" fill="#fff">Spanish · Sources</text>
+<text x="34" y="506" font-family="DejaVu Sans Mono,monospace" font-size="21" font-weight="600" fill="#fff">/?lang=es#sources</text>
+<rect x="18" y="547" width="444" height="82" rx="14" fill="#fff" stroke="#1747d1" stroke-width="2"/>
+<text x="34" y="578" font-family="Arial,Helvetica,sans-serif" font-size="23" font-weight="750" fill="#1747d1">Browser history</text>
+<text x="34" y="607" font-family="Arial,Helvetica,sans-serif" font-size="21" font-weight="600" fill="#14233e">Back / Forward: language + section</text>
+<text x="24" y="655" font-family="Arial,Helvetica,sans-serif" font-size="21" font-weight="600" fill="#344463">Conceptual guide, not live data.</text>
+</svg>

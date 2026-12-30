@@ -4,10 +4,10 @@ import { test, expect } from '@playwright/test';
 // A concurrent edition change is investigated as a data mismatch, not retried.
 const siteHosts = new Set(['cyberdailylog.jimblogic.chatgpt.site', 'cyberdaily.jimblogic.chatgpt.site']);
 const locales = {
-  es: { home: 'Triaje diario', language: 'Español', brief: 'Prioridades',
+  es: { home: /^(Triaje diario|Revisión diaria de vulnerabilidades)$/, language: 'Español', brief: 'Prioridades',
     advanced: 'Abrir panel avanzado', today: 'Hoy', sources: 'Fuentes', methodology: 'Método', engineering: 'Proyecto',
     exploited: 'Explotación reportada', ransomware: 'Vinculada a ransomware', triage: 'Triaje indicado por CISA' },
-  en: { home: 'Daily triage', language: 'English', brief: 'Briefing',
+  en: { home: /^(Daily triage|Daily vulnerability review)$/, language: 'English', brief: 'Briefing',
     advanced: 'Open advanced panel', today: 'Today', sources: 'Sources', methodology: 'Methodology', engineering: 'Project',
     exploited: 'Exploitation reported', ransomware: 'Ransomware linked', triage: 'Triage indicated by CISA' },
 };

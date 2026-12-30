@@ -1,5 +1,7 @@
 # Mobile emulation against the published Site
 
+[Español](README.es.md)
+
 Run `npm ci --ignore-scripts`, `npx --no-install playwright install --with-deps chromium`, then `npm test` in this directory.
 
 The dedicated GitHub Actions workflow runs 12 journeys: widths 360/390/412, portrait and landscape, light and dark. Touch and mobile viewport handling are enabled. Each journey checks live content, touch navigation, CVE search/detail, native Sites daily-attempt table and its publication ID against the saved read-only dashboard in Spanish and English, page overflow, broken images and uncaught application errors. Each fresh-context journey also records the initial navigation type and first-party JS/CSS response evidence, rejects failed script/style loads, and requires at least one successful script and stylesheet. No reload or recovery retry is used to turn a failed first load into a pass. Screenshots are saved for each section. No source data, production settings or deployments are modified. The test reads `/api/dashboard`, not the collection endpoint; a concurrent edition change is a mismatch to investigate, not a pass.
@@ -18,19 +20,13 @@ This separate configuration adds eight **explicitly opt-in** Chromium journeys: 
 
 Reports are saved separately under `test-results/simple-first/` and `playwright-report/simple-first/`. By default this runs against the **published** Simple-first Site (it is expected to fail on older deployments). For a separately configured isolated local preview at http://127.0.0.1:4173, use `CDL_QA_LOCAL=1 npx --no-install playwright test --config playwright.simple-first.config.mjs`; record the fixture scope and do not describe the result as production verification. Record URL, deployed revision, time and result; a concurrent edition mismatch is investigated without retry. Browser emulation checks do not certify every WCAG criterion, guarantee LCP/INP, or replace physical devices. Inspect screenshots/traces on failure. No runtime tests are claimed until the browser run actually completes.
 
-## URL and language navigation matrix (isolated fixture only)
-
-This additional matrix is explicit opt-in and does not change the published-site workflow. Start an isolated candidate preview on `http://127.0.0.1:4173` with synthetic or saved offline fixture data, without upstream access. Use the same installed Chromium and package lock:
-
-```sh
-npx --no-install playwright test --config playwright.locale-navigation.config.mjs
-```
-
-Eight Chromium profiles (320, 360, 768 and 1440 CSS pixels × light/dark) run four independent locale/navigation scenarios each. They verify first-visit English, explicit EN/ES URL precedence over local preferences, safe handling of unsupported or duplicated language values, preserved unrelated query values and sections, browser history and keyboard navigation. At desktop width the true navigation link is opened in another tab with Control-click; an independent fresh browser context also verifies a copied Spanish URL. Tests exercise blocked local storage, preference reset, keyboard skip-to-main, bilingual privacy navigation and page-level reflow. Browser request guards fail unexpected requests, preventing external traffic and access to any collection endpoint. Only loopback GET/HEAD and the saved dashboard API are permitted. These are isolated candidate checks, not a production or physical-device certification. Results are saved under `test-results/locale-navigation/` and `playwright-report/locale-navigation/`.
-
 ## Local-only EN/ES navigation regression (synthetic fixture)
 
-This matrix uses the **compiled candidate** Worker and its built assets, not the published Site. From the repository root, with Node.js >= 22.19, npm, Bash, and curl available:
+This matrix uses the **compiled candidate** Worker and its built assets, not the published Site. The existing Mobile QA workflow now also runs this separate isolated job on matching QA changes or manual dispatch; the published-site job remains independent. No scheduled job is added.
+
+Eight Chromium profiles (320, 360, 768 and 1440 CSS pixels × light/dark) run four independent locale/navigation scenarios each. They verify first-visit English, explicit EN/ES URL precedence over local preferences, safe handling of unsupported or duplicated language values, preserved unrelated query values and sections, browser history and keyboard navigation, including the localized document title on direct navigation and following locale/history changes. The candidate must display the new localized Simple heading. The excluded GitHub advisories label is checked only if the saved fixture actually includes that source's excluded-state row; an attachment records whether this branch was exercised. At desktop width the true navigation link is opened in another tab with Control-click; an independent fresh browser context also verifies a copied Spanish URL. Tests exercise blocked local storage, preference reset, keyboard skip-to-main, bilingual privacy navigation and page-level reflow. Browser request guards fail unexpected requests, preventing external traffic and access to any collection endpoint. Only loopback GET/HEAD and the saved dashboard API are permitted. These are isolated candidate checks, not a production or physical-device certification. Results are saved under `test-results/locale-navigation/` and `playwright-report/locale-navigation/`.
+
+From the repository root, with Node.js >= 22.19, npm, Bash, and curl available:
 
 ```bash
 node --version
