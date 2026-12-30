@@ -50,3 +50,11 @@ Puedes limitar una comprobación de desarrollo con `bash qa/mobile/run-local-loc
 ## Evidencia y límites
 
 Los resultados y trazas se guardan en `test-results/` y `playwright-report/` con subdirectorios separados para las matrices opcionales. No publiques registros que contengan información privada. Conserva los fallos para diagnóstico. Emulación de navegador no equivale a dispositivos físicos, Safari/iOS, certificación WCAG, medidas de INP/LCP o prueba del rendimiento en hardware lento. La validación aislada tampoco demuestra la salud de datos de producción.
+
+## Recuperación de módulo solo local (fixture sintético)
+
+```bash
+CDL_LOCAL_QA_MATRIX=module-recovery bash qa/mobile/run-local-locale-qa.sh
+```
+
+Esta matriz independiente ejecuta ocho recorridos (320 y 1440 píxeles CSS × claro/oscuro × EN/ES). Una página funcional del fixture carga primero un módulo real `/assets/dashboard-<hash>.js` del candidato compilado. En un contexto nuevo del navegador se bloquea deliberadamente solo esa URL exacta; no se modifica el archivo, los objetos R2 sintéticos ni ninguna respuesta de producción. Se comprueba el aviso de recuperación manual en cada idioma, el control visible de 44 píxeles CSS, la conservación del tema y URL completa, la ausencia de recarga durante una observación acotada de tres segundos y la ausencia de nuevas claves de almacenamiento para la recuperación. Después se desbloquea el módulo; pulsar Intro en el botón manual debe recargar una única vez y recuperar la navegación interactiva. Se mantienen los controles de red local y de lectura del almacén sintético. Las páginas normales y recuperadas no deben mostrar el aviso de fallo. Los resultados se guardan en `test-results/module-recovery/` y `playwright-report/module-recovery/`. No se prueba ni promete ningún reintento automático: se simula la falta de un solo recurso cliente, no todos los fallos de caché, conexiones lentas ni navegadores físicos.

@@ -32,7 +32,12 @@ printf 'Before browser: '
 curl --noproxy '*' --fail --silent --show-error --max-time 10 http://127.0.0.1:4173/__fixture-check
 printf '\n'
 browser_status=0
-npx --no-install playwright test --config playwright.locale-navigation.config.mjs "$@" || browser_status=$?
+case "${CDL_LOCAL_QA_MATRIX:-locale-navigation}" in
+  locale-navigation) matrix_config=playwright.locale-navigation.config.mjs ;;
+  module-recovery) matrix_config=playwright.module-recovery.config.mjs ;;
+  *) echo 'Unknown isolated QA matrix; refusing browser QA.' >&2; exit 2 ;;
+esac
+npx --no-install playwright test --config "$matrix_config" "$@" || browser_status=$?
 printf 'After browser: '
 readback_status=0
 curl --noproxy '*' --fail --silent --show-error --max-time 10 http://127.0.0.1:4173/__fixture-check || readback_status=$?
