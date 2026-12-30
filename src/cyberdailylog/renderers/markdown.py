@@ -1,12 +1,13 @@
 from __future__ import annotations
 
 import re
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from html import escape
 from pathlib import Path
 from typing import Any
 
 from cyberdailylog.models import IntelligenceItem, Report
+from cyberdailylog.portfolio_feed import REPOSITORY_URL
 from cyberdailylog.readme_snapshot import markdown_url
 
 
@@ -150,6 +151,23 @@ def _health_summary(report: Report) -> str:
     )
 
 
+def _publication_links(coverage_date: date) -> str:
+    """Link one report edition to the matching published evidence.
+
+    The same Markdown bytes are archived and copied to latest.md by the
+    publication contract. Canonical web URLs therefore work from both
+    locations. The compact feed is a rolling export, not a dated archive.
+    """
+    base = f"{REPOSITORY_URL}/blob/main/reports"
+    dated = f"{base}/archive/{coverage_date:%Y}/{coverage_date:%m}/{coverage_date.isoformat()}"
+    return (
+        f"[Dated JSON]({dated}.json) · "
+        f"[Current compact feed (not dated)]({base}/portfolio-feed.json) · "
+        f"[Dated source health]({dated}-source-health.json) · "
+        f"[Archive]({REPOSITORY_URL}/tree/main/reports/archive)"
+    )
+
+
 def render_markdown(report: Report, config: dict[str, Any] | None = None) -> str:
     curation = _validated_curation(config)
     minimum = float(curation["minimum_priority"])
@@ -207,8 +225,7 @@ def render_markdown(report: Report, config: dict[str, Any] | None = None) -> str
         f"**Coverage:** {report.coverage_start.isoformat()} → {report.coverage_end.isoformat()}  ",
         f"**Status:** {'Degraded — inspect source health' if report.degraded else 'Operational'}",
         "",
-        "[Full JSON](latest.json) · [Compact feed](portfolio-feed.json) · "
-        "[Source health](source-health.json) · [Archive](archive/)",
+        _publication_links(report.coverage_end.date()),
         "",
         "## Today in 30 seconds",
         "",
