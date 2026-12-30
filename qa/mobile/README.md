@@ -17,3 +17,32 @@ npx --no-install playwright test --config playwright.simple-first.config.mjs
 This separate configuration adds eight **explicitly opt-in** Chromium journeys: widths 360, 390, 768 and 1440, light/dark, reduced motion, Spanish and English in every journey, touch emulation through 768 and keyboard navigation throughout. The ordinary 12-project matrix remains intact. The existing Mobile QA workflow can opt in via its simple_first manual input or an explicit [simple-first-qa] release marker; no scheduled job or new dependency is added. It verifies the default Simple layout and collapsed Advanced disclosure; the keyboard Advanced opener and its close control; actual 44 CSS-pixel target rectangles; daily status, close, comparison, and legend; no page-level horizontal overflow; navigation, focus restoration and reversible watch preference. It compares all rendered rows and visible flags with a saved, GET-only dashboard response, allowing a genuine empty or unavailable sample. It uses no hard-coded CVE, mutating API, refresh click, collection call, or data write. API requests to the Site from the page are guarded; any unexpected endpoint or method is blocked and fails the journey.
 
 Reports are saved separately under `test-results/simple-first/` and `playwright-report/simple-first/`. By default this runs against the **published** Simple-first Site (it is expected to fail on older deployments). For a separately configured isolated local preview at http://127.0.0.1:4173, use `CDL_QA_LOCAL=1 npx --no-install playwright test --config playwright.simple-first.config.mjs`; record the fixture scope and do not describe the result as production verification. Record URL, deployed revision, time and result; a concurrent edition mismatch is investigated without retry. Browser emulation checks do not certify every WCAG criterion, guarantee LCP/INP, or replace physical devices. Inspect screenshots/traces on failure. No runtime tests are claimed until the browser run actually completes.
+
+## URL and language navigation matrix (isolated fixture only)
+
+This additional matrix is explicit opt-in and does not change the published-site workflow. Start an isolated candidate preview on `http://127.0.0.1:4173` with synthetic or saved offline fixture data, without upstream access. Use the same installed Chromium and package lock:
+
+```sh
+npx --no-install playwright test --config playwright.locale-navigation.config.mjs
+```
+
+Eight Chromium profiles (320, 360, 768 and 1440 CSS pixels × light/dark) run four independent locale/navigation scenarios each. They verify first-visit English, explicit EN/ES URL precedence over local preferences, safe handling of unsupported or duplicated language values, preserved unrelated query values and sections, browser history and keyboard navigation. At desktop width the true navigation link is opened in another tab with Control-click; an independent fresh browser context also verifies a copied Spanish URL. Tests exercise blocked local storage, preference reset, keyboard skip-to-main, bilingual privacy navigation and page-level reflow. Browser request guards fail unexpected requests, preventing external traffic and access to any collection endpoint. Only loopback GET/HEAD and the saved dashboard API are permitted. These are isolated candidate checks, not a production or physical-device certification. Results are saved under `test-results/locale-navigation/` and `playwright-report/locale-navigation/`.
+
+## Local-only EN/ES navigation regression (synthetic fixture)
+
+This matrix uses the **compiled candidate** Worker and its built assets, not the published Site. From the repository root, with Node.js >= 22.19, npm, Bash, and curl available:
+
+```bash
+node --version
+npm --version
+curl --version
+(cd dashboard && npm ci && npm run build)
+(cd qa/mobile && npm ci --ignore-scripts && npx --no-install playwright install --with-deps chromium)
+bash qa/mobile/run-local-locale-qa.sh
+```
+
+If Chromium is already installed for the locked Playwright version, omit the browser installation command. Run the Bash commands on Linux or a configured WSL2 distribution; native Windows launch/shutdown has not been verified. A single shell keeps the loopback server and browser in the same execution context. For a bounded development check, append Playwright options (for example `--project=locale-navigation-360-light`); the default runs all eight width/theme projects. The helper has no new package dependencies.
+
+The server listens only on 127.0.0.1:4173, uses a disposable in-memory Miniflare R2 bucket containing two fictional editions and one state record, and serves the built local assets. The fixture marks its single imaginary CVE and product as synthetic. The collector route and unexpected outgoing Worker fetches are blocked; the browser test independently refuses external requests or unexpected API routes. Before and after the matrix, the wrapper checks that all three seeded object keys and bytes remain unchanged and no outbound fetch was attempted. The fixture is terminated on exit, even if a test fails. Never run this helper against live URLs, real credentials or a populated production store.
+
+Report the build revision, Chromium matrix results and before/after readback separately from production verification. This proves only the tested synthetic locale/keyboard/history/reflow behaviour, not physical devices, WCAG conformance, live data health or production source parity. A failed fixture or browser run must remain a failure, not be replaced with a successful live request.

@@ -98,6 +98,8 @@ function props(data, language, callbacks = {}) {
     data: deepFreeze(data), language, freshness: freshness.sitesFreshness(data, now),
     closeConfirmed: freshness.verifiedNativeClose(data), health: nativeHealthLabel(data, language),
     onReview: callbacks.onReview ?? (() => {}), onView: callbacks.onView ?? (() => {}),
+    hrefForView: view => `/?lang=${language}#${view}`,
+    advancedOpen: callbacks.advancedOpen ?? false,
     onAdvanced: callbacks.onAdvanced ?? (() => {}),
   };
 }
@@ -251,11 +253,11 @@ test("review queues keep exploitation separate from critical severity and preser
   }
 });
 
-test("simple-first buttons preserve the exact review and view navigation callbacks", () => {
+test("simple-first review buttons and navigable links preserve the exact callbacks", () => {
   for (const language of ["es", "en"]) {
     const reviews = [], views = [];
     let advanced = 0;
-    const el = NativeFirstBrief(props(fixture(), language, { onReview: q => reviews.push(q), onView: v => views.push(v), onAdvanced: () => { advanced++; } }));
+    const el = NativeFirstBrief(props(fixture(), language, { onReview: q => reviews.push(q), onView: (event, v) => { assert.equal(event.type, "click"); views.push(v); }, onAdvanced: () => { advanced++; } }));
     const queues = descendants(el, node => node.type === triage.TriageQueues);
     assert.equal(queues.length, 1);
     for (const button of descendants(triage.TriageQueues(queues[0].props), node => node.type === "button")) {
@@ -270,7 +272,10 @@ test("simple-first buttons preserve the exact review and view navigation callbac
     advancedButtons[0].props.onClick();
     assert.equal(advanced, 1);
     assert.deepEqual(views, [], "opening advanced cannot navigate to another view");
-    for (const button of buttons.filter(button => button !== advancedButtons[0])) button.props.onClick();
+    assert.equal(advancedButtons[0].props["aria-expanded"], false);
+    const links = descendants(el, node => node.type === "a");
+    assert.deepEqual(links.map(link => link.props.href), ["sources", "methodology", "engineering"].map(view => `/?lang=${language}#${view}`));
+    for (const link of links) link.props.onClick({ type: "click" });
     assert.deepEqual(views, ["sources", "methodology", "engineering"]);
     assert.equal(advanced, 1, "other navigation must not accidentally open advanced");
     const html = render(fixture(), language);
@@ -291,7 +296,9 @@ test("dashboard wires the brief to existing evidence helpers and keeps advanced 
   assert.equal(expression(brief[0], "closeConfirmed"), "{verifiedNativeClose(data)}");
   assert.equal(expression(brief[0], "health"), "{nativeHealthLabel(data,language)}");
   assert.equal(expression(brief[0], "onReview"), "{review}");
-  assert.equal(expression(brief[0], "onView"), "{navigate}");
+  assert.equal(expression(brief[0], "onView"), "{followView}");
+  assert.equal(expression(brief[0], "hrefForView"), "{hrefForView}");
+  assert.equal(expression(brief[0], "advancedOpen"), "{advancedOpen}");
   const disclosure = allNodes.filter(node => ts.isJsxElement(node) && node.openingElement.tagName.getText(ast) === "details" &&
     getAttr(node.openingElement, "className")?.initializer?.text === "native-advanced-details");
   assert.equal(disclosure.length, 1);
@@ -366,6 +373,7 @@ test("production advanced callback opens #native-advanced before focusing its su
     // stand-in; no simulated browser route, network or collection is necessary.
     const handler = vm.runInNewContext("(" + callbackSource + ")", {
       advancedRef: { current: panel },
+      setAdvancedOpen(value) { assert.equal(value, true); },
       window: { location: { assign() { throw new Error("unexpected navigation"); } } },
       navigate() { throw new Error("advanced disclosure is not a view change"); },
       fetch() { throw new Error("advanced disclosure must not access the network"); },

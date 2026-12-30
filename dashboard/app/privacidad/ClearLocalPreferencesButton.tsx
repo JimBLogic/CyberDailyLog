@@ -1,10 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { clearLocalPreferences } from "@/lib/local-preferences";
 
-export function ClearLocalPreferencesButton() {
+export function ClearLocalPreferencesButton({ language }: { language: "en" | "es" }) {
+  const es = language === "es";
   const [cleared, setCleared] = useState(false);
+
+  useEffect(() => { document.documentElement.lang = language; }, [language]);
 
   function clearPreferences() {
     clearLocalPreferences();
@@ -14,12 +17,12 @@ export function ClearLocalPreferencesButton() {
   return (
     <div className="privacy-clear-control">
       <button type="button" onClick={clearPreferences}>
-        Borrar preferencias locales / Clear local preferences
+        {es ? "Borrar preferencias locales" : "Clear local preferences"}
       </button>
       <p role="status" aria-live="polite">
         {cleared
-          ? "Preferencias borradas de este navegador. / Preferences cleared from this browser."
-          : "El botón elimina únicamente el idioma, el modo de color y la lista de seguimiento guardados por CyberDailyLog."}
+          ? (es ? "Preferencias borradas de este navegador." : "Preferences cleared from this browser.")
+          : (es ? "El botón elimina únicamente el idioma, el modo de color y la lista de seguimiento guardados por CyberDailyLog." : "This button only clears the language, colour mode and watchlist stored by CyberDailyLog.")}
       </p>
     </div>
   );

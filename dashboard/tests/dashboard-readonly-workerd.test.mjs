@@ -81,7 +81,7 @@ test('verified native archive renders a single calendar and accurate evidence wi
   const previousBefore=await(await bucket.get(previousKey)).text();
   await bucket.put(state,JSON.stringify({data,expiresAt:now+900000}));
   const archiveBefore=await(await bucket.get(key)).text(),stateBefore=await(await bucket.get(state)).text();
-  const response=await mf.dispatchFetch('https://readonly.invalid/',{headers:{accept:'text/html'}});
+  const response=await mf.dispatchFetch('https://readonly.invalid/?lang=es',{headers:{accept:'text/html'}});
   assert.equal(response.status,200);const html=await response.text();
   assert.match(html,/Archivo confirmado/);
   assert.match(html,/3<!-- -->\/<!-- -->3|3\/3/);

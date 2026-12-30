@@ -11,7 +11,7 @@ test("renders the CyberDailyLog product shell", async () => {
   const { default: worker } = await import(workerUrl.href);
 
   const response = await worker.fetch(
-    new Request("http://localhost/", {
+    new Request("http://localhost/?lang=es", {
       headers: { accept: "text/html" },
     }),
     {
@@ -70,7 +70,8 @@ test("renders the CyberDailyLog product shell", async () => {
   assert.doesNotMatch(html, /(1 ene 1970|Jan 1, 1970|Invalid Date)/i);
   assert.doesNotMatch(html, /Protección por delante/i);
   assert.doesNotMatch(html, /Starter Project/);
-  assert.match(html, /href="\/privacidad"/i);
+  assert.match(html, /href="\/privacidad\?lang=es"/i);
+  assert.match(html, /<[^>]*class="site-shell"[^>]*lang="es"|<[^>]*lang="es"[^>]*class="site-shell"/i);
   assert.match(html, /Privacidad y almacenamiento local/i);
   assert.match(html, /Borrar preferencias locales/i);
   assert.doesNotMatch(html, /<iframe\b|<embed\b|<object\b/i);
@@ -114,7 +115,7 @@ test("renders the CyberDailyLog product shell", async () => {
   );
 
   const privacyResponse = await worker.fetch(
-    new Request("http://localhost/privacidad"),
+    new Request("http://localhost/privacidad?lang=es"),
     {
       ASSETS: { fetch: async () => new Response("Not found", { status: 404 }) },
     },
@@ -130,7 +131,14 @@ test("renders the CyberDailyLog product shell", async () => {
   assert.match(privacyHtml, /visitantes únicos/i);
   assert.match(privacyHtml, /unique-visitor and page-view/i);
   assert.match(privacyHtml, /no existe[^<]+ajuste para desactivar/i);
-  assert.match(privacyHtml, /Borrar preferencias locales \/ Clear local preferences/i);
+  assert.match(privacyHtml, /Borrar preferencias locales/i);
+  assert.match(privacyHtml, /href="\/\?lang=es"/i);
+  assert.match(privacyHtml, /href="\/privacidad\?lang=en"/i);
+  assert.match(privacyHtml, /href="\/privacidad\?lang=es"/i);
+  assert.match(privacyHtml, /<article class="privacy-language" lang="es"/i);
+  assert.match(privacyHtml, /<article class="privacy-language" lang="en"/i);
+  assert.ok(privacyHtml.indexOf('class="privacy-language" lang="es"') < privacyHtml.indexOf('class="privacy-language" lang="en"'));
+  assert.match(privacyHtml, /proveedor puede recibirlo como parte de una solicitud normal/i);
   assert.doesNotMatch(
     privacyHtml,
     /<button[^>]*>\s*(?:Rechazar todo|Aceptar todo|Configurar)\s*<\/button>/i,
@@ -144,6 +152,63 @@ test("renders the CyberDailyLog product shell", async () => {
     { waitUntil() {}, passThroughOnException() {} },
   );
   assert.equal(removedMediaResponse.status, 404);
+});
+
+test("renders English by default and Spanish on explicit language links", async () => {
+  const workerUrl = new URL("../dist/server/index.js", import.meta.url);
+  workerUrl.searchParams.set("language-test", `${process.pid}-${Date.now()}`);
+  const { default: worker } = await import(workerUrl.href);
+  const env = { ASSETS: { fetch: async () => new Response("Not found", { status: 404 }) } };
+  const ctx = { waitUntil() {}, passThroughOnException() {} };
+  async function html(path) {
+    const response = await worker.fetch(new Request(`http://localhost${path}`, { headers: { accept: "text/html" } }), env, ctx);
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get("set-cookie"), null);
+    return await response.text();
+  }
+  function link(document, rel, href, hreflang) {
+    const links = document.match(/<link\b[^>]*>/gi) ?? [];
+    assert.ok(links.some(tag => tag.includes(`rel="${rel}"`) && tag.includes(`href="${href}"`) && (!hreflang || tag.includes(`hrefLang="${hreflang}"`) || tag.includes(`hreflang="${hreflang}"`))), `missing ${rel} ${href} ${hreflang ?? ""}`);
+  }
+  const origin = "https://cyberdailylog.jimblogic.chatgpt.site";
+  for (const path of ["/", "/?lang=en", "/?lang=invalid", "/?lang=es&lang=en"]) {
+    const page = await html(path);
+    assert.match(page, /<html[^>]*lang="en"/i);
+    assert.match(page, /<title>CyberDailyLog[^<]*Daily Blue Team intelligence<\/title>/i);
+    assert.match(page, /Read the signals/i);
+    assert.match(page, /Publication timeliness/i);
+    assert.match(page, /CVEs with state changes/i);
+    assert.match(page, /aria-label="English"[^>]*aria-pressed="true"/i);
+    assert.match(page, /aria-label="Español"[^>]*aria-pressed="false"/i);
+    assert.match(page, /href="\/privacidad\?lang=en"/i);
+    assert.match(page, /Privacy and local storage/i);
+    assert.match(page, /Daily Blue Team intelligence with prioritized vulnerabilities/i);
+    link(page, "canonical", origin + "/");
+    link(page, "alternate", origin + "/?lang=es", "es-ES");
+    link(page, "alternate", origin + "/", "en-GB");
+  }
+  const spanish = await html("/?lang=es");
+  assert.match(spanish, /<title>CyberDailyLog[^<]*Inteligencia Blue Team diaria<\/title>/i);
+  assert.match(spanish, /aria-label="Español"[^>]*aria-pressed="true"/i);
+  assert.match(spanish, /Panel diario de inteligencia Blue Team con vulnerabilidades priorizadas/i);
+  link(spanish, "canonical", origin + "/?lang=es");
+  link(spanish, "alternate", origin + "/", "en-GB");
+  link(spanish, "alternate", origin + "/?lang=es", "es-ES");
+  const privacy = await html("/privacidad");
+  assert.match(privacy, /<main class="privacy-shell" lang="en"/i);
+  assert.match(privacy, /<h1>Privacy and local storage<\/h1>/i);
+  assert.match(privacy, /Clear local preferences/i);
+  assert.match(privacy, /href="\/\?lang=en"/i);
+  assert.match(privacy, /the provider may receive it as part of a normal request/i);
+  assert.match(privacy, /Information in English/i);
+  assert.match(privacy, /Información en español/i);
+  assert.ok(privacy.indexOf('class="privacy-language" lang="en"') < privacy.indexOf('class="privacy-language" lang="es"'));
+  link(privacy, "canonical", origin + "/privacidad");
+  const privacyEs = await html("/privacidad?lang=es");
+  assert.match(privacyEs, /<main class="privacy-shell" lang="es"/i);
+  assert.match(privacyEs, /<h1>Privacidad y almacenamiento local<\/h1>/i);
+  assert.match(privacyEs, /Borrar preferencias locales/i);
+  link(privacyEs, "canonical", origin + "/privacidad?lang=es");
 });
 
 test("publishes crawl directives and a daily sitemap", async () => {

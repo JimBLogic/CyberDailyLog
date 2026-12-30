@@ -171,7 +171,7 @@ a {
   padding: 0 36px;
 }
 
-.masthead nav button {
+.masthead nav :is(button,a) {
   position: relative;
   border: 0;
   background: transparent;
@@ -180,7 +180,7 @@ a {
   font-weight: 650;
 }
 
-.masthead nav button::after {
+.masthead nav :is(button,a)::after {
   position: absolute;
   right: 0;
   bottom: -2px;
@@ -193,12 +193,12 @@ a {
   transition: 160ms ease;
 }
 
-.masthead nav button:hover,
-.masthead nav button.active {
+.masthead nav :is(button,a):hover,
+.masthead nav :is(button,a).active {
   color: var(--blue);
 }
 
-.masthead nav button.active::after {
+.masthead nav :is(button,a).active::after {
   opacity: 1;
   transform: scaleX(1);
 }
@@ -256,7 +256,7 @@ a {
 
 .language-toggle button:active,
 .refresh-button:active,
-.masthead nav button:active,
+.masthead nav :is(button,a):active,
 .wordmark:active {
   transform: translateY(1px);
 }
@@ -3379,7 +3379,7 @@ a {
     padding: 0;
   }
 
-  .masthead nav button {
+  .masthead nav :is(button,a) {
     min-height: 50px;
     flex: 1 0 auto;
     padding: 0 14px;
@@ -3518,7 +3518,7 @@ a {
     display: none;
   }
 
-  .masthead nav button {
+  .masthead nav :is(button,a) {
     min-height: 48px;
     padding-right: 13px;
     padding-left: 13px;
@@ -4241,7 +4241,7 @@ a {
  .masthead .wordmark { padding:12px 0; font-size:2.15rem; border:0; text-align:left; }
  .masthead-meta { justify-content:space-between; gap:8px; padding:4px 0 10px; flex-wrap:wrap; }
  .masthead nav { display:flex; padding:0; gap:0; overflow-x:auto; justify-content:space-between; min-height:52px; grid-column:1/-1; }
- .masthead nav button { flex:0 0 auto; padding:14px 10px; font-size:.78rem; min-height:48px; }
+ .masthead nav :is(button,a) { flex:0 0 auto; padding:14px 10px; font-size:.78rem; min-height:48px; }
  .hero-top { display:flex; flex-direction:column-reverse; gap:12px; }
  .briefing-art { position:relative; width:100%; height:135px; overflow:hidden; }
  .briefing-art .archive-art { height:145px; width:100%; }
@@ -4270,9 +4270,9 @@ a {
 @media (max-width:680px) {
  .site-shell { padding-left:max(16px,env(safe-area-inset-left)); padding-right:max(16px,env(safe-area-inset-right)); }
  .masthead .wordmark { grid-column:1; grid-row:1; }
- .masthead-meta { grid-column:1; grid-row:2; }
+ .masthead-meta { grid-column:1; grid-row:3; }
  .masthead .date-chip { display:inline-flex; font-size:.75rem; }
- .masthead nav { grid-row:3; margin-inline:0; }
+ .masthead nav { grid-row:2; margin-inline:0; }
 }
 
 
@@ -4595,7 +4595,7 @@ main .view-heading h1, .view-heading p, .view-heading > div, .priority-card, .he
   .masthead { display:flex; flex-wrap:wrap; justify-content:space-between; min-height:76px; }
   .masthead .wordmark { padding-right:1rem; font-size:clamp(1.5rem,2.25vw,2.25rem); }
   .masthead nav { gap:clamp(.9rem,1.45vw,1.5rem); margin:0; padding:0; align-items:stretch; }
-  .masthead nav button { font-size:.9375rem; padding:.625rem 0; }
+  .masthead nav :is(button,a) { font-size:.9375rem; padding:.625rem 0; }
   .masthead .briefing-chip { display:none; }
   .masthead-meta { margin:0; gap:.6rem; }
   .masthead .date-chip { font-size:.875rem; border:0; padding:0; }
@@ -4613,7 +4613,7 @@ main .view-heading h1, .view-heading p, .view-heading > div, .priority-card, .he
   .masthead .theme-toggle span, .masthead .date-chip svg { display:none; }
   .masthead .theme-toggle { width:44px; justify-content:center; }
   .masthead nav { flex-wrap:wrap; justify-content:center; overflow:visible; min-height:auto; }
-  .masthead nav button { flex:1 0 auto; padding:.625rem .5rem; font-size:.875rem; min-height:44px; }
+  .masthead nav :is(button,a) { flex:1 0 auto; padding:.625rem .5rem; font-size:.875rem; min-height:44px; }
   .triage-queues { grid-template-columns:1fr; margin-top:1rem; }
   .triage-queues button { flex-direction:row; align-items:center; border-left:0; border-top:1px solid var(--rule); padding:.75rem; gap:.875rem; }
   .triage-queues strong { text-align:right; width:3.75rem; }
@@ -4701,7 +4701,7 @@ main .view-heading h1, .view-heading p, .view-heading > div, .priority-card, .he
 .native-first-counts { margin: .5rem 0; }
 .native-first-counts dd { font-size: 1.25rem; font-weight: 750; font-variant-numeric: tabular-nums; }
 .native-first-links { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .75rem; }
-.native-first-links button { min-height: 44px; white-space: normal; }
+.native-first-links :is(button,a) { min-height: 44px; white-space: normal; }
 .native-advanced-details { margin: 1rem 0; border-top: 1px solid var(--rule-dark); border-bottom: 1px solid var(--rule-dark); }
 .native-advanced-details > summary {
   min-height: 44px;
@@ -4752,7 +4752,7 @@ main .view-heading h1, .view-heading p, .view-heading > div, .priority-card, .he
   .native-first-counts > div { padding: .55rem .35rem; }
   .native-first-counts dt { font-size: .8rem; }
   .native-first-brief .triage-queues button { padding: .6rem; gap: .55rem; }
-  .native-first-links button { flex: 1 1 8rem; min-width: 0; }
+  .native-first-links :is(button,a) { flex: 1 1 8rem; min-width: 0; }
   .native-overview-context .briefing-art { display: none; }
   .native-overview-context .hero-copy { padding: 0; }
   [data-native-triage] .vulnerability-row {
@@ -4815,7 +4815,7 @@ main .view-heading h1, .view-heading p, .view-heading > div, .priority-card, .he
 [data-native-triage] [data-source-attribution] a { color: var(--blue); text-decoration: underline; text-underline-offset: .18em; }
 [data-native-triage] .dialog-scoreline > div { min-width: 0; overflow-wrap: anywhere; }
 [data-native-triage] .dialog-scoreline > div:last-child strong { font-size: clamp(.85rem, 2vw, 1.15rem); line-height: 1.3; }
-[data-native-triage] .masthead nav button { min-height: 44px; }
+[data-native-triage] .masthead nav :is(button,a) { min-height: 44px; }
 [data-native-triage] .priority-score-row > strong .native-priority-caption {
   display: block;
   margin-top: .5rem;
@@ -4823,7 +4823,7 @@ main .view-heading h1, .view-heading p, .view-heading > div, .priority-card, .he
   letter-spacing: 0;
 }
 /* Verify effective targets rather than relying on lower-specificity defaults. */
-[data-native-triage] .masthead nav button,
+[data-native-triage] .masthead nav :is(button,a),
 [data-native-triage] .button.compact,
 [data-native-triage] .icon-button { min-width: 44px; min-height: 44px; }
 [data-native-triage] .overview-view { padding-top: .75rem; }
@@ -4839,7 +4839,7 @@ main .view-heading h1, .view-heading p, .view-heading > div, .priority-card, .he
 }
 @media (max-width: 360px) {
   .native-first-links { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
-  .native-first-links button { padding-inline: .5rem; }
+  .native-first-links :is(button,a) { padding-inline: .5rem; }
 }
 [data-native-triage] .dialog-kev-scope {
   display: block;
@@ -4848,4 +4848,29 @@ main .view-heading h1, .view-heading p, .view-heading > div, .priority-card, .he
   font-size: .85rem;
   font-weight: 600;
   line-height: 1.35;
+}
+
+/* Native links preserve modifier-click and expose shareable destinations. */
+.masthead nav a { display: inline-flex; align-items: center; justify-content: center; text-align: center; }
+.masthead a.wordmark { display: inline-flex; align-items: center; min-height: 44px; }
+.masthead nav a:focus-visible, .masthead a.wordmark:focus-visible { outline: 3px solid var(--blue); outline-offset: -3px; }
+@media (forced-colors: active) {
+  .masthead nav a:focus-visible, .masthead a.wordmark:focus-visible { outline-color: Highlight; }
+}
+.privacy-language-links { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; }
+.privacy-language-links a, .privacy-header > a { display: inline-flex; align-items: center; min-height: 44px; padding-inline: .5rem; }
+.privacy-language-links a[aria-current="page"] { text-decoration: underline; text-underline-offset: .25em; }
+/* Privacy documents contain long literal keys and bilingual words; allow them to reflow. */
+.privacy-shell { min-width: 0; overflow-wrap: anywhere; }
+.privacy-header > *, .privacy-language, .privacy-language section, .privacy-clear-control > * { min-width: 0; }
+.privacy-language ul { grid-template-columns: minmax(0, 1fr); min-width: 0; }
+.privacy-language code { white-space: normal; overflow-wrap: anywhere; }
+.privacy-language-links a { min-width: 44px; }
+@media (max-width: 980px) {
+  .privacy-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 680px) {
+  .privacy-clear-control { grid-template-columns: minmax(0, 1fr); }
+  .privacy-intro h1 { font-size: clamp(2rem, 10vw, 4.6rem); line-height: 1.04; hyphens: auto; }
+  .privacy-language { padding: clamp(14px, 5vw, 22px); }
 }

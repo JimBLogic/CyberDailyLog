@@ -12,8 +12,8 @@ CyberDailyLog permite priorizar avisos públicos de vulnerabilidades, consultar 
 
 ### Lectura simple · 1 minuto
 
-1. [Hoy / Triaje diario](https://cyberdailylog.jimblogic.chatgpt.site/) — la vista inicial muestra la fecha de recopilación, confirmación del archivo y salud de las fuentes.
-2. [Prioridades](https://cyberdailylog.jimblogic.chatgpt.site/#vulnerabilities) — revisa la explotación conocida y contrasta los productos y versiones afectados con tu inventario.
+1. [Hoy / Triaje diario](https://cyberdailylog.jimblogic.chatgpt.site/?lang=es) — la vista inicial muestra la fecha de recopilación, confirmación del archivo y salud de las fuentes. Los enlaces fijan el idioma; elige **EN** para inglés.
+2. [Prioridades](https://cyberdailylog.jimblogic.chatgpt.site/?lang=es#vulnerabilities) — revisa la explotación conocida y contrasta los productos y versiones afectados con tu inventario.
 3. Abre un aviso, consulta su fuente oficial y decide si te afecta.
 
 **Interpreta con cuidado:** una evidencia ausente significa desconocido, no cero ni seguridad. Los cambios comparan muestras archivadas, no todas las vulnerabilidades. Una salida de la muestra no implica resolución.
@@ -29,7 +29,7 @@ CyberDailyLog permite priorizar avisos públicos de vulnerabilidades, consultar 
 
 Abre **Avanzado · gráficos, histórico y mediciones** en la portada para explorar las evidencias detalladas o accede directamente a estas vistas:
 
-- [Fuentes y cobertura](https://cyberdailylog.jimblogic.chatgpt.site/#sources) · [Metodología](https://cyberdailylog.jimblogic.chatgpt.site/#methodology) · [Histórico y proyecto](https://cyberdailylog.jimblogic.chatgpt.site/#engineering).
+- [Fuentes y cobertura](https://cyberdailylog.jimblogic.chatgpt.site/?lang=es#sources) · [Metodología](https://cyberdailylog.jimblogic.chatgpt.site/?lang=es#methodology) · [Histórico y proyecto](https://cyberdailylog.jimblogic.chatgpt.site/?lang=es#engineering).
 - [Salud de las fuentes](https://cyberdailylog.jimblogic.chatgpt.site/api/health) · [Evidencia archivada de 28 días](https://cyberdailylog.jimblogic.chatgpt.site/api/reliability) · [Contrato longitudinal (EN)](dashboard/docs/NATIVE_LONGITUDINAL.md).
 - [Edición actual](#edición-actual-nativa-de-sites) · [Arquitectura](docs/DASHBOARD.es.md) · [Contrato nativo (EN)](dashboard/README.md) · [Catálogo de fuentes](docs/SOURCE_CATALOG.es.md) · [Histórico Python](#utilizar-los-datos-archivados-de-python) · [Pruebas offline](#ejecución-local) · [Contribuir](CONTRIBUTING.es.md).
 
@@ -163,7 +163,7 @@ Los registros canónicos conservan la procedencia de los campos cuando las fuent
 
 ## Automatización y seguridad
 
-La edición en directo se ejecuta en [CyberDailyLog Sites](https://cyberdailylog.jimblogic.chatgpt.site/) a las 05:00 Europe/Madrid, con comprobación y recuperación a las 06:00. Abrir el panel o exportar una edición no inicia la recopilación de proveedores. Consulta el [estado de salud de Sites](https://cyberdailylog.jimblogic.chatgpt.site/api/health) para verificar la publicación.
+La edición en directo se ejecuta en [CyberDailyLog Sites](https://cyberdailylog.jimblogic.chatgpt.site/?lang=es) a las 05:00 Europe/Madrid, con comprobación y recuperación a las 06:00. Abrir el panel o exportar una edición no inicia la recopilación de proveedores. Consulta el [estado de salud de Sites](https://cyberdailylog.jimblogic.chatgpt.site/api/health) para verificar la publicación.
 
 El flujo del repositorio `.github/workflows/daily-intelligence.yml` solo se ejecuta por activación explícita. Las ejecuciones manuales publican por defecto en el archivo de GitHub; `dry_run=true` prepara una vista previa. La publicación exige el cuórum de fuentes. No se debe activar este flujo para comprobar la edición de Sites.
 

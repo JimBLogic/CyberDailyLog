@@ -16,7 +16,8 @@ import { OperationalStatus, CtiHistory } from "./operational-status";
 import { ServiceNoticeDialog } from "./service-notice-dialog";
 import { serviceNoticesActive } from "@/lib/service-notices";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
+import { isNormalUiClick, resolveUiLanguage, resolveUiView, uiLocation, type UiView, type UiLanguage } from "@/lib/ui-navigation";
 import Link from "next/link";
 import {
   SOURCE_PROFILES,
@@ -43,13 +44,8 @@ import {
   saveWatchlistPreference,
 } from "@/lib/local-preferences";
 
-type View =
-  | "overview"
-  | "vulnerabilities"
-  | "sources"
-  | "methodology"
-  | "engineering";
-type Language = "en" | "es";
+type View = UiView;
+type Language = UiLanguage;
 
 const SALITY_RADAR = {
   en: {
@@ -534,14 +530,6 @@ const COPY = {
   },
 } as const;
 
-
-const VIEW_KEYS: View[] = [
-  "overview",
-  "vulnerabilities",
-  "sources",
-  "methodology",
-  "engineering",
-];
 
 const MIN_VALID_TIMESTAMP = Date.UTC(2000, 0, 1);
 const MONTHS = {
@@ -2631,7 +2619,7 @@ function DetailDialog({
 
 /** Compact opening brief, drawing only on the current render input and archived comparisons. */
 function NativeFirstBrief({
-  data, language, freshness, closeConfirmed, health, onReview, onView, onAdvanced,
+  data, language, freshness, closeConfirmed, health, onReview, onView, hrefForView, onAdvanced, advancedOpen,
 }: {
   data: DashboardData;
   language: Language;
@@ -2639,8 +2627,10 @@ function NativeFirstBrief({
   closeConfirmed: boolean;
   health: string;
   onReview: (queue: Queue) => void;
-  onView: (view: View) => void;
+  onView: (event: MouseEvent<HTMLAnchorElement>, view: View) => void;
+  hrefForView: (view: View) => string;
   onAdvanced: () => void;
+  advancedOpen: boolean;
 }) {
   const es = language === "es";
   const labels = es ? {
@@ -2700,19 +2690,22 @@ function NativeFirstBrief({
         {data.nativeRuntime?.historyReadComplete === false && <p>{es ? "Verificación del histórico incompleta; solo se muestran archivos contrastados." : "History verification incomplete; only verified archives are shown."}</p>}
       </section>
       <nav className="native-first-links" aria-label={es ? "Profundizar en la evidencia" : "Explore the evidence"}>
-        <button type="button" className="button primary compact" aria-controls="native-advanced" onClick={onAdvanced}>{es ? "Abrir panel avanzado" : "Open advanced panel"}</button>
-        <button type="button" className="button secondary compact" onClick={() => onView("sources")}>{es ? "Fuentes y cobertura" : "Sources and coverage"}</button>
-        <button type="button" className="button secondary compact" onClick={() => onView("methodology")}>{es ? "Metodología" : "Methodology"}</button>
-        <button type="button" className="button secondary compact" onClick={() => onView("engineering")}>{es ? "Histórico y proyecto" : "History and project"}</button>
+        <button type="button" className="button primary compact" aria-controls="native-advanced" aria-expanded={advancedOpen} onClick={onAdvanced}>{es ? "Abrir panel avanzado" : "Open advanced panel"}</button>
+        <a href={hrefForView("sources")} className="button secondary compact" onClick={event => onView(event, "sources")}>{es ? "Fuentes y cobertura" : "Sources and coverage"}</a>
+        <a href={hrefForView("methodology")} className="button secondary compact" onClick={event => onView(event, "methodology")}>{es ? "Metodología" : "Methodology"}</a>
+        <a href={hrefForView("engineering")} className="button secondary compact" onClick={event => onView(event, "engineering")}>{es ? "Histórico y proyecto" : "History and project"}</a>
       </nav>
     </section>
   );
 }
 
-export function Dashboard({ initialData, renderedAt }: { initialData: DashboardData; renderedAt: number }) {
+export function Dashboard({ initialData, renderedAt, initialLanguage = "en" }: { initialData: DashboardData; renderedAt: number; initialLanguage?: Language }) {
   const [data, setData] = useState(initialData);
   const [view, setView] = useState<View>("overview");
-  const [language, setLanguage] = useState<Language>("es");
+  const viewRef = useRef<View>("overview");
+  const [language, setLanguage] = useState<Language>(initialLanguage);
+  const [locationPath, setLocationPath] = useState("/");
+  const [advancedOpen, setAdvancedOpen] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const selected = selectedId ? data.vulnerabilities.find(v => v.id === selectedId) : null;
   const filters = useTriageFilters();
@@ -2732,22 +2725,37 @@ export function Dashboard({ initialData, renderedAt }: { initialData: DashboardD
 
   useEffect(() => {
     const frame = window.requestAnimationFrame(() => {
-      const storedLanguage = readLanguagePreference();
-      const storedWatchlist = readWatchlistPreference();
-      if (storedLanguage) setLanguage(storedLanguage);
-      const hashView = window.location.hash.slice(1) as View;
-      if (VIEW_KEYS.includes(hashView)) setView(hashView);
-      setWatchlist(new Set(storedWatchlist));
+      const currentPath = window.location.pathname + window.location.search + window.location.hash;
+      const resolved = resolveUiLanguage(window.location.search, readLanguagePreference());
+      const canonical = uiLocation(currentPath, resolved);
+      if (canonical !== currentPath) window.history.replaceState(window.history.state, "", canonical);
+      setLocationPath(canonical);
+      setLanguage(resolved);
+      const currentView = resolveUiView(window.location.hash);
+      viewRef.current = currentView;
+      setView(currentView);
+      setWatchlist(new Set(readWatchlistPreference()));
     });
     return () => window.cancelAnimationFrame(frame);
   }, []);
 
   useEffect(() => {
     const syncView = () => {
-      setSelectedId(null);
-      const hashView = window.location.hash.slice(1) as View;
+      const currentPath = window.location.pathname + window.location.search + window.location.hash;
+      const resolved = resolveUiLanguage(window.location.search, readLanguagePreference());
+      const canonical = uiLocation(currentPath, resolved);
+      if (canonical !== currentPath) window.history.replaceState(window.history.state, "", canonical);
+      setLocationPath(canonical);
+      setLanguage(resolved);
       if (window.location.hash === "#main-content") return;
-      setView(VIEW_KEYS.includes(hashView) ? hashView : "overview");
+      const next = resolveUiView(window.location.hash);
+      if (next !== viewRef.current) {
+        viewRef.current = next;
+        setSelectedId(null);
+        setAdvancedOpen(false);
+        setView(next);
+        window.requestAnimationFrame(() => contentRef.current?.focus({ preventScroll: true }));
+      }
     };
     window.addEventListener("hashchange", syncView);
     window.addEventListener("popstate", syncView);
@@ -2771,6 +2779,12 @@ export function Dashboard({ initialData, renderedAt }: { initialData: DashboardD
   }, []);
 
   function changeLanguage(next: Language) {
+    const currentPath = window.location.pathname + window.location.search + window.location.hash;
+    const canonicalCurrent = uiLocation(currentPath, language);
+    if (canonicalCurrent !== currentPath) window.history.replaceState(window.history.state, "", canonicalCurrent);
+    const nextPath = uiLocation(canonicalCurrent, next);
+    if (nextPath !== canonicalCurrent) window.history.pushState(null, "", nextPath);
+    setLocationPath(nextPath);
     setLanguage(next);
     saveLanguagePreference(next);
   }
@@ -2787,9 +2801,12 @@ export function Dashboard({ initialData, renderedAt }: { initialData: DashboardD
 
   function clearPreferences() {
     clearLocalPreferences();
-    setLanguage("es");
+    const nextPath = uiLocation(window.location.pathname + window.location.search + window.location.hash, "en");
+    window.history.replaceState(window.history.state, "", nextPath);
+    setLocationPath(nextPath);
+    setLanguage("en");
     setWatchlist(new Set());
-    setNotice(t.preferencesCleared);
+    setNotice(COPY.en.preferencesCleared);
     window.setTimeout(() => setNotice(""), 4_000);
   }
 
@@ -2859,12 +2876,28 @@ export function Dashboard({ initialData, renderedAt }: { initialData: DashboardD
     };
   }, [data.nextRefreshAt, refreshData]);
 
+  function hrefForView(next: View) {
+    return uiLocation(locationPath, language, next);
+  }
+
   function navigate(next: View) {
+    const currentPath = window.location.pathname + window.location.search + window.location.hash;
+    const canonicalCurrent = uiLocation(currentPath, language);
+    if (canonicalCurrent !== currentPath) window.history.replaceState(window.history.state, "", canonicalCurrent);
+    const nextPath = uiLocation(canonicalCurrent, language, next);
+    if (nextPath !== canonicalCurrent) window.history.pushState(null, "", nextPath);
+    setLocationPath(nextPath);
+    viewRef.current = next;
     setView(next);
-    const nextHash = next === "overview" ? window.location.pathname : `#${next}`;
-    if (view !== next) window.history.pushState(null, "", nextHash);
+    if (next !== "overview") setAdvancedOpen(false);
     window.requestAnimationFrame(() => contentRef.current?.focus({ preventScroll: true }));
     window.scrollTo({ top: 0, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
+  }
+
+  function followView(event: MouseEvent<HTMLAnchorElement>, next: View) {
+    if (!isNormalUiClick(event)) return;
+    event.preventDefault();
+    navigate(next);
   }
 
   const topItem = data.vulnerabilities[0];
@@ -2944,25 +2977,25 @@ export function Dashboard({ initialData, renderedAt }: { initialData: DashboardD
 
   return (
     <>
-      <a className="skip-link" href="#main-content" onClick={e=>{e.preventDefault();contentRef.current?.focus();}}>
+      <a className="skip-link" lang={language} href="#main-content" onClick={e=>{e.preventDefault();contentRef.current?.focus();}}>
         {language === "es" ? "Saltar al contenido" : "Skip to content"}
       </a>
-      <div className="site-shell" data-native-triage={native ? "true" : undefined}>
+      <div className="site-shell" lang={language} data-native-triage={native ? "true" : undefined}>
       <header className="masthead">
-        <button type="button" className="wordmark" onClick={() => navigate("overview")}>
+        <a href={hrefForView("overview")} className="wordmark" onClick={event => followView(event, "overview")}>
           CyberDailyLog
-        </button>
+        </a>
         <nav aria-label={t.primaryNavigation}>
           {tabs.map(([key, label]) => (
-            <button
-              type="button"
+            <a
+              href={hrefForView(key)}
               className={view === key ? "active" : ""}
-              onClick={() => navigate(key)}
+              onClick={event => followView(event, key)}
               aria-current={view === key ? "page" : undefined}
               key={key}
             >
               {label}
-            </button>
+            </a>
           ))}
         </nav>
         <div className="masthead-meta">
@@ -2979,6 +3012,7 @@ export function Dashboard({ initialData, renderedAt }: { initialData: DashboardD
             <button
               type="button"
               className={language === "en" ? "active" : ""}
+              lang="en"
               aria-label="English"
               aria-pressed={language === "en"}
               onClick={() => changeLanguage("en")}
@@ -2988,6 +3022,7 @@ export function Dashboard({ initialData, renderedAt }: { initialData: DashboardD
             <button
               type="button"
               className={language === "es" ? "active" : ""}
+              lang="es"
               aria-label="Español"
               aria-pressed={language === "es"}
               onClick={() => changeLanguage("es")}
@@ -3017,10 +3052,11 @@ export function Dashboard({ initialData, renderedAt }: { initialData: DashboardD
       {view === "overview" ? (
         <div className="overview-view">
           {native && freshness && <>
-            <NativeFirstBrief data={data} language={language} freshness={freshness} closeConfirmed={verifiedNativeClose(data)} health={nativeHealthLabel(data, language)} onReview={review} onView={navigate} onAdvanced={() => {
+            <NativeFirstBrief data={data} language={language} freshness={freshness} closeConfirmed={verifiedNativeClose(data)} health={nativeHealthLabel(data, language)} onReview={review} onView={followView} hrefForView={hrefForView} advancedOpen={advancedOpen} onAdvanced={() => {
               const panel = advancedRef.current;
               if (panel) {
                 panel.open = true;
+                setAdvancedOpen(true);
                 panel.querySelector("summary")?.focus();
               }
             }} />
@@ -3028,7 +3064,7 @@ export function Dashboard({ initialData, renderedAt }: { initialData: DashboardD
             {showFreshness && <FreshnessBanner data={data} language={language} now={clock} refreshing={refreshing} onRefresh={() => void refreshData(true)} />}
             {dailyPicks}
           </>}
-          {native ? <details id="native-advanced" ref={advancedRef} className="native-advanced-details">
+          {native ? <details id="native-advanced" ref={advancedRef} className="native-advanced-details" onToggle={event => setAdvancedOpen(event.currentTarget.open)}>
             <summary>{es ? "Avanzado · gráficos, histórico y mediciones" : "Advanced · charts, history and measurements"}</summary>
             {overviewDetails}
           </details> : overviewDetails}
@@ -3063,7 +3099,7 @@ export function Dashboard({ initialData, renderedAt }: { initialData: DashboardD
           </>}
         </div>
         <nav className="dashboard-footer-actions" aria-label={t.privacy}>
-          <Link href="/privacidad">{t.privacy}</Link>
+          <Link href={`/privacidad?lang=${language}`}>{t.privacy}</Link>
           <button type="button" onClick={clearPreferences}>
             {t.clearPreferences}
           </button>

@@ -12,8 +12,8 @@ CyberDailyLog helps you prioritise publicly reported vulnerabilities, check the 
 
 ### Simple · 1 minute
 
-1. [Today / Daily triage](https://cyberdailylog.jimblogic.chatgpt.site/) — the default view shows the collection date, archive confirmation and source health. Select **EN** in the header if needed.
-2. [Briefing](https://cyberdailylog.jimblogic.chatgpt.site/#vulnerabilities) — review known exploitation and compare affected products and versions with your inventory.
+1. [Today / Daily triage](https://cyberdailylog.jimblogic.chatgpt.site/?lang=en) — the default view shows the collection date, archive confirmation and source health. English is the default; choose **ES** for Spanish. Deep links retain the language.
+2. [Briefing](https://cyberdailylog.jimblogic.chatgpt.site/?lang=en#vulnerabilities) — review known exploitation and compare affected products and versions with your inventory.
 3. Open an advisory, read its official source and decide whether it applies.
 
 **Read with care:** missing evidence means unknown, not zero or safety. Changes compare archived samples, not all vulnerabilities. Leaving a sample does not mean a fix.
@@ -29,7 +29,7 @@ CyberDailyLog helps you prioritise publicly reported vulnerabilities, check the 
 
 Open **Advanced · charts, history and measurements** on the home page to explore the detailed evidence, or go straight to these views:
 
-- [Sources and coverage](https://cyberdailylog.jimblogic.chatgpt.site/#sources) · [Methodology](https://cyberdailylog.jimblogic.chatgpt.site/#methodology) · [History and project](https://cyberdailylog.jimblogic.chatgpt.site/#engineering).
+- [Sources and coverage](https://cyberdailylog.jimblogic.chatgpt.site/?lang=en#sources) · [Methodology](https://cyberdailylog.jimblogic.chatgpt.site/?lang=en#methodology) · [History and project](https://cyberdailylog.jimblogic.chatgpt.site/?lang=en#engineering).
 - [Source health](https://cyberdailylog.jimblogic.chatgpt.site/api/health) · [28-day archive evidence](https://cyberdailylog.jimblogic.chatgpt.site/api/reliability) · [Longitudinal contract](dashboard/docs/NATIVE_LONGITUDINAL.md).
 - [Current edition](#current-sites-native-edition) · [Native architecture](docs/DASHBOARD.md) · [Source catalogue](docs/SOURCE_CATALOG.md) · [Historical Python archive](#use-the-archived-python-data) · [Offline reproduction](#run-locally) · [Contribute](CONTRIBUTING.md).
 
@@ -64,13 +64,13 @@ flowchart TD
 | Missing score or archive | Unknown or unavailable, not zero. |
 | Sample exit or re-entry | A change of observed membership, not remediation or rediscovery. |
 
-**Live dashboard:** [CyberDailyLog Intelligence Dashboard](https://cyberdailylog.jimblogic.chatgpt.site/) — bilingual defensive vulnerability triage, source health, sample comparisons, and daily archive reliability.
+**Live dashboard:** [CyberDailyLog Intelligence Dashboard](https://cyberdailylog.jimblogic.chatgpt.site/?lang=en) — bilingual defensive vulnerability triage, source health, sample comparisons, and daily archive reliability.
 
 CyberDailyLog has two independently reproducible paths: the live Sites-native dashboard and the original Python intelligence pipeline. The live Site collects official CISA KEV and paginated NVD daily, enriches a bounded sample with FIRST EPSS, and separates SANS ISC and community context from evidence. It does not depend on GitHub Actions or a visitor opening the page.
 
 ### Current Sites-native edition
 
-[Start triage](https://cyberdailylog.jimblogic.chatgpt.site/) · [Architecture](docs/DASHBOARD.md) · [Migration, parity and test evidence](docs/sites-release-2026-12-28-v65.md) · [v66 longitudinal evidence](docs/sites-release-2026-12-28-v66.md)
+[Start triage](https://cyberdailylog.jimblogic.chatgpt.site/?lang=en) · [Architecture](docs/DASHBOARD.md) · [Migration, parity and test evidence](docs/sites-release-2026-12-28-v65.md) · [v66 longitudinal evidence](docs/sites-release-2026-12-28-v66.md)
 
 Use the KEV queue to check known exploitation, then review critical CVSS outside KEV against your inventory. Inspect evidence changes between dated samples and request the longitudinal history in a CVE detail. Historical Python first-observation dates, native archived samples, and future full received-record observations are explicitly distinct. An absent score is unknown and a sample exit proves no remediation.
 
@@ -199,7 +199,7 @@ Canonical records retain field-level provenance where collectors provide importa
 
 ## Automation and safety
 
-The live daily edition runs in [CyberDailyLog Sites](https://cyberdailylog.jimblogic.chatgpt.site/) at **05:00 Europe/Madrid**, with a verification and recovery checkpoint at **06:00**. Opening the dashboard or exporting an edition does not collect from upstream providers. Check [the Sites health endpoint](https://cyberdailylog.jimblogic.chatgpt.site/api/health) for publication evidence.
+The live daily edition runs in [CyberDailyLog Sites](https://cyberdailylog.jimblogic.chatgpt.site/?lang=en) at **05:00 Europe/Madrid**, with a verification and recovery checkpoint at **06:00**. Opening the dashboard or exporting an edition does not collect from upstream providers. Check [the Sites health endpoint](https://cyberdailylog.jimblogic.chatgpt.site/api/health) for publication evidence.
 
 The repository pipeline in `.github/workflows/daily-intelligence.yml` runs only on dispatch. Manual runs publish to the GitHub archive by default. Set `dry_run=true` for a preview. Every archive publication requires the source quorum and writes generated README and report outputs with the built-in `GITHUB_TOKEN`. The repository's historical publication timing describes that pipeline.
 
