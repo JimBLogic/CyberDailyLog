@@ -4,6 +4,8 @@
 
 **Defensive threat-intelligence research · CVE triage · reproducible evidence**
 
+[Source attribution and reuse terms](docs/privacy-and-copyright.md) · [Third-party notices](docs/third-party-notices.md)
+
 ## Start here
 
 | Your goal | Where to go |
