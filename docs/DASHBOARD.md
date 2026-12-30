@@ -1,6 +1,8 @@
 # Full-stack dashboard
 
-**[Open the live CyberDailyLog dashboard](https://cyberdailylog.jimblogic.chatgpt.site/)** · [Native operating contract](../dashboard/docs/SITES_NATIVE.md) · [Latest release verification](sites-release-2026-12-28-v65.md)
+[Español](DASHBOARD.es.md)
+
+**[Open the live CyberDailyLog dashboard](https://cyberdailylog.jimblogic.chatgpt.site/)** · [Native operating contract](../dashboard/docs/SITES_NATIVE.md) · [v72 UX release evidence](sites-release-2026-12-30-v72.md) · [v65 migration verification](sites-release-2026-12-28-v65.md)
 
 CyberDailyLog has two independent, reproducible paths. The current public dashboard runs in Sites and collects official sources directly. The original Python generator and its GitHub archives remain available as a separate, dispatch-only implementation. Their source coverage, scoring and timing contracts are different.
 

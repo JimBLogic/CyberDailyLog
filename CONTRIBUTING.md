@@ -1,5 +1,7 @@
 # Contributing
 
+[Español](CONTRIBUTING.es.md)
+
 CyberDailyLog now accepts contributions to the Blue Team intelligence pipeline, fixtures, tests, source documentation, report rendering, and operational documentation.
 
 For the original Python pipeline and offline fixtures, run locally with:

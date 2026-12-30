@@ -22,4 +22,4 @@ The accessibility targets are informed by [WCAG 2.2](https://www.w3.org/TR/WCAG2
 3. Reproduce the empty, retained, incomplete and populated states using fixtures, then run [the opt-in browser matrix](../qa/mobile/README.md). Check actual viewport/target dimensions, focus and screenshots; report environment blockers separately.
 4. Verify the exact Sites/GitHub source mirror and unchanged historical records. A successful CI run is not physical-device testing or a guarantee of all accessibility criteria.
 
-[Open the live dashboard](https://cyberdailylog.jimblogic.chatgpt.site/) · [Portfolio](https://jimblogic.github.io/)
+[Verified v72 release](sites-release-2026-12-30-v72.md) · [Open the live dashboard](https://cyberdailylog.jimblogic.chatgpt.site/) · [Portfolio](https://jimblogic.github.io/)

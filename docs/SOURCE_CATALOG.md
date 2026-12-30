@@ -1,5 +1,7 @@
 # Source catalogue and responsible reuse
 
+[Español](SOURCE_CATALOG.es.md)
+
 > This October catalogue records the original Python pipeline and future source candidates. The current live Sites-native scope is CISA KEV, paginated NVD, FIRST EPSS, SANS ISC and Hacker News; other historical lanes are not represented as collected. See [native source scope](../dashboard/docs/SITES_NATIVE.md).
 
 Review date: 26 October 2026. This catalogue distinguishes live connectors from
