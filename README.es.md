@@ -102,7 +102,7 @@ Para reproducir el pipeline Python localmente, utiliza las instrucciones de la s
 - **Estado de las fuentes:** [`reports/source-health.json`](reports/source-health.json)
 - **Catálogo de fuentes, aprendizaje y decisiones de reutilización:** [`docs/SOURCE_CATALOG.es.md`](docs/SOURCE_CATALOG.es.md)
 - **Tiempos de publicación y objetivo de nivel de servicio (SLO):** [`reports/publication-timing.json`](reports/publication-timing.json)
-- **Diseño del estado CTI y su fiabilidad (EN):** [`docs/cti-reliability.md`](docs/cti-reliability.md)
+- **Diseño del estado CTI y su fiabilidad:** [`docs/cti-reliability.es.md`](docs/cti-reliability.es.md)
 - **Archivo diario:** [`reports/archive/`](reports/archive/)
 - **Ejemplos de integración (EN):** [`docs/INTEGRATION.md`](docs/INTEGRATION.md)
 - **Panel completo:** [`dashboard/`](dashboard/)
@@ -167,7 +167,7 @@ La edición en directo se ejecuta en [CyberDailyLog Sites](https://cyberdailylog
 
 El flujo del repositorio `.github/workflows/daily-intelligence.yml` solo se ejecuta por activación explícita. Las ejecuciones manuales publican por defecto en el archivo de GitHub; `dry_run=true` prepara una vista previa. La publicación exige el cuórum de fuentes. No se debe activar este flujo para comprobar la edición de Sites.
 
-El registro persistente por CVE del pipeline Python conserva observaciones y transiciones relevantes sin presentar como novedades diarias los CVE que no cambian. Las evidencias desconocidas se mantienen como desconocidas y el fallo de una fuente opcional no borra evidencia previa confirmada. Consulta [estado y fiabilidad CTI (EN)](docs/cti-reliability.md) para conocer los límites y la metodología.
+El registro persistente por CVE del pipeline Python conserva observaciones y transiciones relevantes sin presentar como novedades diarias los CVE que no cambian. Las evidencias desconocidas se mantienen como desconocidas y el fallo de una fuente opcional no borra evidencia previa confirmada. Consulta [estado y fiabilidad CTI](docs/cti-reliability.es.md) para conocer los límites y la metodología.
 
 ## Límites y seguridad
 
@@ -175,7 +175,7 @@ GHSA y el SLO histórico Python no forman parte del alcance de cierre nativo act
 
 CyberDailyLog mantiene separados los datos estructurados, el contexto de analistas y la conversación comunitaria. No ejecuta exploits, descarga malware, elude controles de acceso ni imprime credenciales.
 
-[Metodología CTI (EN)](docs/cti-reliability.md) · [Metodología de puntuación (EN)](docs/scoring-methodology.md) · [Privacidad y derechos](docs/privacy-and-copyright.es.md) · [Contribuir](CONTRIBUTING.es.md).
+[Metodología CTI](docs/cti-reliability.es.md) · [Metodología de puntuación](docs/scoring-methodology.es.md) · [Privacidad y derechos](docs/privacy-and-copyright.es.md) · [Contribuir](CONTRIBUTING.es.md).
 
 ## Proyectos de aprendizaje relacionados
 
