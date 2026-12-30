@@ -4,18 +4,27 @@
 
 **Defensive threat-intelligence research · CVE triage · reproducible evidence**
 
+CyberDailyLog helps you prioritise publicly reported vulnerabilities, check the source of the evidence and verify daily archive reliability. It is not a SIEM, a device scanner or a platform for exploitation.
+
 [Source attribution and reuse terms](docs/privacy-and-copyright.md) · [Third-party notices](docs/third-party-notices.md)
 
 ## Start here
 
-| Your goal | Where to go |
-| --- | --- |
-| Review today's evidence | [Live dashboard](https://cyberdailylog.jimblogic.chatgpt.site/) |
-| Check whether the daily edition closed | [Source health](https://cyberdailylog.jimblogic.chatgpt.site/api/health) · [28-day reliability](https://cyberdailylog.jimblogic.chatgpt.site/api/reliability) |
-| Understand how the native dashboard works | [Current edition](#current-sites-native-edition) · [Native architecture](docs/DASHBOARD.md) |
-| Reproduce historical Python reports | [Archived data](#use-the-archived-python-data) · [Offline local setup](#run-locally) |
-| Inspect evidence limits and methodology | [Longitudinal contract](dashboard/docs/NATIVE_LONGITUDINAL.md) · [Source catalogue](docs/SOURCE_CATALOG.md) |
-| Contribute | [Contribution guide](CONTRIBUTING.md) |
+### Simple · 1 minute
+
+1. [Today / Daily triage](https://cyberdailylog.jimblogic.chatgpt.site/) — the default view shows the collection date, archive confirmation and source health.
+2. [Briefing](https://cyberdailylog.jimblogic.chatgpt.site/#vulnerabilities) — review known exploitation and compare affected products and versions with your inventory.
+3. Open an advisory, read its official source and decide whether it applies.
+
+**Read with care:** missing evidence means unknown, not zero or safety. Changes compare archived samples, not all vulnerabilities. Leaving a sample does not mean a fix.
+
+### Advanced · verify the evidence
+
+Open **Advanced · charts, history and measurements** on the home page to explore the detailed evidence, or go straight to these views:
+
+- [Sources and coverage](https://cyberdailylog.jimblogic.chatgpt.site/#sources) · [Methodology](https://cyberdailylog.jimblogic.chatgpt.site/#methodology) · [History and project](https://cyberdailylog.jimblogic.chatgpt.site/#engineering).
+- [Source health](https://cyberdailylog.jimblogic.chatgpt.site/api/health) · [28-day archive evidence](https://cyberdailylog.jimblogic.chatgpt.site/api/reliability) · [Longitudinal contract](dashboard/docs/NATIVE_LONGITUDINAL.md).
+- [Current edition](#current-sites-native-edition) · [Native architecture](docs/DASHBOARD.md) · [Source catalogue](docs/SOURCE_CATALOG.md) · [Historical Python archive](#use-the-archived-python-data) · [Offline reproduction](#run-locally) · [Contribute](CONTRIBUTING.md).
 
 ## Two separate evidence paths
 
@@ -188,3 +197,11 @@ The repository pipeline in `.github/workflows/daily-intelligence.yml` runs only 
 The original Python pipeline's durable per-CVE ledger preserves observations and material transitions, including KEV entry, confirmed exploitation, ransomware, vendor evidence, public exploit references, severity and remediation changes. Unchanged CVEs are not presented as daily discoveries. Unknown evidence stays unknown, and an optional-source outage does not erase previously confirmed intelligence. See [CTI state and reliability](docs/cti-reliability.md) for migration, timing evidence and operating limits.
 
 CyberDailyLog stores defensive metadata, short attributed feed excerpts and official links. It does not execute exploit code, download malware, bypass access controls or print credentials.
+
+## Related learning projects
+
+These projects serve different purposes; CyberDailyLog does not scan or monitor them directly.
+
+- [Windows Personal Security](https://github.com/JimBLogic/windows-personal-security) — everyday device security checks.
+- [Defensive Homelab Blue Team](https://github.com/JimBLogic/defensive-homelab-blue-team) — local monitoring and response practice, with operational tests still pending.
+- [JimBLogic portfolio](https://jimblogic.github.io/) — projects and evidence in a professional context.
