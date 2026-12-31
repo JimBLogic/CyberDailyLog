@@ -79,7 +79,7 @@ Consulta primero las vulnerabilidades con explotación conocida en KEV y contrá
 ## Qué puedes comprobar en directo
 
 - [Datos del panel](https://cyberdailylog.jimblogic.chatgpt.site/api/dashboard)
-- [Consulta longitudinal de solo lectura](https://cyberdailylog.jimblogic.chatgpt.site/api/longitudinal)
+- [Consulta longitudinal de solo lectura](https://cyberdailylog.jimblogic.chatgpt.site/api/longitudinal) · [Continuidad CTI y huecos de verificación](dashboard/docs/CTI_CONTINUITY.es.md)
 - [Fiabilidad de los archivos](https://cyberdailylog.jimblogic.chatgpt.site/api/reliability)
 - [Contrato de operación nativo](dashboard/README.md)
 

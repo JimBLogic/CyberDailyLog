@@ -66,6 +66,30 @@ for (const scenario of ['healthy','slow-recovery','unavailable']) test(`native c
    const missingDay=await mf.dispatchFetch('https://native.invalid/api/daily?date=2024-02-29');
    assert.equal(missingDay.status,404);
    assert.equal(calls.length,expectedCalls,'archive reads must not recollect');
+   if(shouldClose){
+    // Reproduce pre-promotion crash storage shape using only disposable local R2.
+    // The full close fixture was genuine; remove only test sidecar and derived checkpoint generation.
+    const p='cyberdailylog/native/longitudinal-v1/';
+    const archiveKey='cyberdailylog/native/daily/'+data.nativeDaily.date+'.json';
+    const published=await(await bucket.get(archiveKey)).text();
+    const sideKey=p+'daily/'+data.nativeDaily.date+'.json';
+    assert.ok(await bucket.get(sideKey));
+    const derived=(await bucket.list()).objects.map(x=>x.key).filter(k=>k===p+'checkpoint.json'||k.startsWith(p+'checkpoint/'));
+    assert.ok(derived.includes(p+'checkpoint.json'));
+    await bucket.delete(sideKey);
+    for(const k of derived)await bucket.delete(k);
+    const snapshot=async()=>Object.fromEntries(await Promise.all((await bucket.list()).objects.map(x=>x.key).sort().map(async k=>[k,await(await bucket.get(k)).text()])));
+    const unchanged=await snapshot(), beforeCalls=calls.length;
+    const brokenResponse=await mf.dispatchFetch('https://native.invalid/api/longitudinal?id=CVE-2026-12345');
+    assert.equal(brokenResponse.status,200);const broken=await brokenResponse.json();
+    assert.equal(broken.source,'archive-replay');assert.equal(broken.complete,false);
+    assert.equal(broken.receivedCloses,0);assert.ok(broken.missingExpectedSidecars>=1);
+    const core=await mf.dispatchFetch('https://native.invalid/api/health');assert.equal(core.status,200);assert.equal((await core.json()).daily.coreComplete,true);
+    const retained=await mf.dispatchFetch('https://native.invalid/api/daily?date='+data.nativeDaily.date);assert.equal(retained.status,200);assert.equal((await retained.json()).nativeDaily.publicationId,data.nativeDaily.publicationId);
+    assert.equal(await(await bucket.get(archiveKey)).text(),published);
+    assert.deepEqual(await snapshot(),unchanged,'read APIs must not repair or mutate storage');
+    assert.equal(calls.length,beforeCalls,'no collector requests during regression reads');
+   }
    // Seed two dated synthetic archives like the detected 04/12 and 09/12 discrepancies,
    // deliberately retaining the wrong nested history. Keep this regression relative to wall time.
    const current=displayed.nativeDaily.date;

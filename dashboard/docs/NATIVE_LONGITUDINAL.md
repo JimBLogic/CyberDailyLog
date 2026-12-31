@@ -1,5 +1,7 @@
 # Longitudinal CTI evidence · v66 candidate (2026-12-28)
 
+> Historical v66 design record. For the revised continuity semantics and limitations, see [CTI continuity](CTI_CONTINUITY.md) · [Español](CTI_CONTINUITY.es.md).
+
 ## What is and is not recovered
 
 There are three separate evidence strata, not a merged scoring model:

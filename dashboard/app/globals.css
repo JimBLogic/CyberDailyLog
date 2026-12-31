@@ -4637,7 +4637,8 @@ main .view-heading h1, .view-heading p, .view-heading > div, .priority-card, .he
 .native-longitudinal p { margin-block: .6rem; }
 .native-longitudinal ul { padding-inline-start: 1.25rem; }
 .native-longitudinal li { margin-block: .5rem; }
-.native-longitudinal .button { max-width: 100%; white-space: normal; }
+.native-longitudinal .button { max-width: 100%; min-height: 44px; white-space: normal; }
+.native-longitudinal .button[aria-disabled="true"] { cursor: wait; opacity: .65; }
 
 /* Native simple brief: essential status and queues are visible; technical evidence
    stays available in Advanced and the existing direct navigation. */
