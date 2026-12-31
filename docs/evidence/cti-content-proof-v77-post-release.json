@@ -1,0 +1,280 @@
+{
+  "schema": 1,
+  "stage": "POST_RELEASE_PUBLIC_READBACK",
+  "site_source": "f42344748afb5a759dc93165a075917fa88741d4",
+  "github_source_commit": "9da240db5fe103055b141f27ef68ed1d4e510a93",
+  "github_pr": 109,
+  "published_at": "2026-12-31T10:14:09Z",
+  "ci": {
+    "run": 52946194390,
+    "completed_jobs": 4,
+    "failed_jobs": 0,
+    "source_merge_push_run": 52946444482,
+    "source_merge_push_conclusion": "success"
+  },
+  "source_parity": {
+    "common_blobs_and_modes": 162,
+    "github_only_compatibility": 3,
+    "historical_reports_unchanged": 336
+  },
+  "artifact": {
+    "files_exact": 87,
+    "archive_sha256": "21a4efad07d688e61b299343968e067be0e9426ba32ebf481f843fe1d6175743"
+  },
+  "checks": [
+    {
+      "base": "https://cyberdaily.jimblogic.chatgpt.site",
+      "path": "/api/health",
+      "status": 200,
+      "sha256": "08b87f033eb1b635cf6893e9f7d89fc4517f3e14156a6295f7546255b3e90a72",
+      "bytes": 2836,
+      "cache": "no-store",
+      "url": "https://cyberdaily.jimblogic.chatgpt.site/api/health"
+    },
+    {
+      "base": "https://cyberdaily.jimblogic.chatgpt.site",
+      "path": "/api/daily?date=2026-12-31",
+      "status": 200,
+      "sha256": "895f1e4039bfbdb7fa2021b09b4f99b937f803c240e6f8a03fd00f84131638d9",
+      "bytes": 263956,
+      "cache": "no-store",
+      "url": "https://cyberdaily.jimblogic.chatgpt.site/api/daily?date=2026-12-31"
+    },
+    {
+      "base": "https://cyberdaily.jimblogic.chatgpt.site",
+      "path": "/api/longitudinal",
+      "status": 200,
+      "sha256": "6740d60e41695157eb6ef7c78fd48dceabf87df7251df4fdf1b55e9373f4218d",
+      "bytes": 453,
+      "cache": "no-store",
+      "url": "https://cyberdaily.jimblogic.chatgpt.site/api/longitudinal"
+    },
+    {
+      "base": "https://cyberdaily.jimblogic.chatgpt.site",
+      "path": "/api/reliability",
+      "status": 200,
+      "sha256": "ab546c8465e61cd17218147f234239fd65965a0d0b8864d20789ec77d5ca61e8",
+      "bytes": 1330,
+      "cache": "no-store",
+      "url": "https://cyberdaily.jimblogic.chatgpt.site/api/reliability"
+    },
+    {
+      "base": "https://cyberdaily.jimblogic.chatgpt.site",
+      "path": "/assets/dashboard-Bi-Q3tLV.js",
+      "status": 200,
+      "sha256": "4ecbc90a54b85f93130a5e3e5d93d5508ed981f264a642b92535ebcdc38ee391",
+      "bytes": 218275,
+      "cache": "public, max-age=0, must-revalidate",
+      "url": "https://cyberdaily.jimblogic.chatgpt.site/assets/dashboard-Bi-Q3tLV.js"
+    },
+    {
+      "base": "https://cyberdaily.jimblogic.chatgpt.site",
+      "path": "/assets/index-BrsLi4_g.css",
+      "status": 200,
+      "sha256": "bc7299c389b3d480ce14cb4b4c489ce13a3b1985007e21291b176233de14ffa8",
+      "bytes": 108100,
+      "cache": "public, max-age=0, must-revalidate",
+      "url": "https://cyberdaily.jimblogic.chatgpt.site/assets/index-BrsLi4_g.css"
+    },
+    {
+      "base": "https://cyberdaily.jimblogic.chatgpt.site",
+      "path": "/assets/index-CBit5As_.js",
+      "status": 200,
+      "sha256": "d0872b130a279b3292ce95e74260c92c61fc2b98d46a74065bf7e624224d161a",
+      "bytes": 82224,
+      "cache": "public, max-age=0, must-revalidate",
+      "url": "https://cyberdaily.jimblogic.chatgpt.site/assets/index-CBit5As_.js"
+    },
+    {
+      "base": "https://cyberdaily.jimblogic.chatgpt.site",
+      "path": "/assets/index-R35CYyI7.css",
+      "status": 200,
+      "sha256": "d3bd36a0837ded1cda323dd40b681b6ba0bee5cb8cdf25715c3077370728d32a",
+      "bytes": 108011,
+      "cache": "public, max-age=0, must-revalidate",
+      "url": "https://cyberdaily.jimblogic.chatgpt.site/assets/index-R35CYyI7.css"
+    },
+    {
+      "base": "https://cyberdaily.jimblogic.chatgpt.site",
+      "path": "/assets/layout-segment-context-CGwHRMAb.js",
+      "status": 200,
+      "sha256": "a67bef09b782a1d476018e141fb993b5d6bbd3765a56c4c9475dbc4374a568bf",
+      "bytes": 288,
+      "cache": "public, max-age=0, must-revalidate",
+      "url": "https://cyberdaily.jimblogic.chatgpt.site/assets/layout-segment-context-CGwHRMAb.js"
+    },
+    {
+      "base": "https://cyberdaily.jimblogic.chatgpt.site",
+      "path": "/assets/link-C0BgRWGh.js",
+      "status": 200,
+      "sha256": "18d7c73d70124d31b300032df55b189dcd8c894e18b4c1061c7d12ba34a0c4fb",
+      "bytes": 9586,
+      "cache": "public, max-age=0, must-revalidate",
+      "url": "https://cyberdaily.jimblogic.chatgpt.site/assets/link-C0BgRWGh.js"
+    },
+    {
+      "base": "https://cyberdaily.jimblogic.chatgpt.site",
+      "path": "/assets/router-Drjbabjm.js",
+      "status": 200,
+      "sha256": "b019420341c9576fd22cb53941a0e18555ab8c75a95c7741eb448516ec1e210a",
+      "bytes": 9000,
+      "cache": "public, max-age=0, must-revalidate",
+      "url": "https://cyberdaily.jimblogic.chatgpt.site/assets/router-Drjbabjm.js"
+    },
+    {
+      "base": "https://cyberdailylog.jimblogic.chatgpt.site",
+      "path": "/api/health",
+      "status": 200,
+      "sha256": "973b9c1112f3e800a56960f65d8a8e295809d460085bd8b89eaaf047a32fe7a9",
+      "bytes": 2836,
+      "cache": "no-store",
+      "url": "https://cyberdaily.jimblogic.chatgpt.site/api/health"
+    },
+    {
+      "base": "https://cyberdailylog.jimblogic.chatgpt.site",
+      "path": "/api/daily?date=2026-12-31",
+      "status": 200,
+      "sha256": "895f1e4039bfbdb7fa2021b09b4f99b937f803c240e6f8a03fd00f84131638d9",
+      "bytes": 263956,
+      "cache": "no-store",
+      "url": "https://cyberdaily.jimblogic.chatgpt.site/api/daily?date=2026-12-31"
+    },
+    {
+      "base": "https://cyberdailylog.jimblogic.chatgpt.site",
+      "path": "/api/longitudinal",
+      "status": 200,
+      "sha256": "6740d60e41695157eb6ef7c78fd48dceabf87df7251df4fdf1b55e9373f4218d",
+      "bytes": 453,
+      "cache": "no-store",
+      "url": "https://cyberdaily.jimblogic.chatgpt.site/api/longitudinal"
+    },
+    {
+      "base": "https://cyberdailylog.jimblogic.chatgpt.site",
+      "path": "/api/reliability",
+      "status": 200,
+      "sha256": "308e3cd8a69cea2a2018dc13aad0fae19e64ebb5133362df0b1c6c606c75316f",
+      "bytes": 1330,
+      "cache": "no-store",
+      "url": "https://cyberdaily.jimblogic.chatgpt.site/api/reliability"
+    },
+    {
+      "base": "https://cyberdailylog.jimblogic.chatgpt.site",
+      "path": "/assets/dashboard-Bi-Q3tLV.js",
+      "status": 200,
+      "sha256": "4ecbc90a54b85f93130a5e3e5d93d5508ed981f264a642b92535ebcdc38ee391",
+      "bytes": 218275,
+      "cache": "public, max-age=0, must-revalidate",
+      "url": "https://cyberdaily.jimblogic.chatgpt.site/assets/dashboard-Bi-Q3tLV.js"
+    },
+    {
+      "base": "https://cyberdailylog.jimblogic.chatgpt.site",
+      "path": "/assets/index-BrsLi4_g.css",
+      "status": 200,
+      "sha256": "bc7299c389b3d480ce14cb4b4c489ce13a3b1985007e21291b176233de14ffa8",
+      "bytes": 108100,
+      "cache": "public, max-age=0, must-revalidate",
+      "url": "https://cyberdaily.jimblogic.chatgpt.site/assets/index-BrsLi4_g.css"
+    },
+    {
+      "base": "https://cyberdailylog.jimblogic.chatgpt.site",
+      "path": "/assets/index-CBit5As_.js",
+      "status": 200,
+      "sha256": "d0872b130a279b3292ce95e74260c92c61fc2b98d46a74065bf7e624224d161a",
+      "bytes": 82224,
+      "cache": "public, max-age=0, must-revalidate",
+      "url": "https://cyberdaily.jimblogic.chatgpt.site/assets/index-CBit5As_.js"
+    },
+    {
+      "base": "https://cyberdailylog.jimblogic.chatgpt.site",
+      "path": "/assets/index-R35CYyI7.css",
+      "status": 200,
+      "sha256": "d3bd36a0837ded1cda323dd40b681b6ba0bee5cb8cdf25715c3077370728d32a",
+      "bytes": 108011,
+      "cache": "public, max-age=0, must-revalidate",
+      "url": "https://cyberdaily.jimblogic.chatgpt.site/assets/index-R35CYyI7.css"
+    },
+    {
+      "base": "https://cyberdailylog.jimblogic.chatgpt.site",
+      "path": "/assets/layout-segment-context-CGwHRMAb.js",
+      "status": 200,
+      "sha256": "a67bef09b782a1d476018e141fb993b5d6bbd3765a56c4c9475dbc4374a568bf",
+      "bytes": 288,
+      "cache": "public, max-age=0, must-revalidate",
+      "url": "https://cyberdaily.jimblogic.chatgpt.site/assets/layout-segment-context-CGwHRMAb.js"
+    },
+    {
+      "base": "https://cyberdailylog.jimblogic.chatgpt.site",
+      "path": "/assets/link-C0BgRWGh.js",
+      "status": 200,
+      "sha256": "18d7c73d70124d31b300032df55b189dcd8c894e18b4c1061c7d12ba34a0c4fb",
+      "bytes": 9586,
+      "cache": "public, max-age=0, must-revalidate",
+      "url": "https://cyberdaily.jimblogic.chatgpt.site/assets/link-C0BgRWGh.js"
+    },
+    {
+      "base": "https://cyberdailylog.jimblogic.chatgpt.site",
+      "path": "/assets/router-Drjbabjm.js",
+      "status": 200,
+      "sha256": "b019420341c9576fd22cb53941a0e18555ab8c75a95c7741eb448516ec1e210a",
+      "bytes": 9000,
+      "cache": "public, max-age=0, must-revalidate",
+      "url": "https://cyberdaily.jimblogic.chatgpt.site/assets/router-Drjbabjm.js"
+    }
+  ],
+  "core": {
+    "checkedAt": "2026-12-31T10:14:33.819Z",
+    "status": "CURRENT",
+    "date": "2026-12-31",
+    "generatedAt": "2026-12-31T04:05:41.333Z",
+    "publishedAt": "2026-12-31T04:05:41.955Z",
+    "publicationId": "sites-2026-12-31-5fd7a077-958e-476c-9f71-840d4cac784f",
+    "coreComplete": true,
+    "attempts": 1,
+    "proof_version2_observed": false
+  },
+  "longitudinal": {
+    "schema": 1,
+    "source": "checkpoint",
+    "complete": false,
+    "firstDate": "2026-11-30",
+    "lastDate": "2026-12-31",
+    "observedCount": 6634,
+    "sampleCloses": 28,
+    "receivedCloses": 3,
+    "changes": 8313,
+    "sampleExits": 2768,
+    "sampleReturns": 10,
+    "missingInReplay": 4,
+    "invalidSidecars": 0,
+    "missingExpectedSidecars": 0,
+    "continuityGaps": 4,
+    "pendingCloses": 0,
+    "reconciliationRequired": true,
+    "legacyCount": 80525,
+    "legacyUpdatedAt": "2026-11-04T11:05:59+00:00"
+  },
+  "reliability": {
+    "on-time": 18,
+    "late": 6,
+    "untimed": 0,
+    "not-verified": 4
+  },
+  "daily_bytes_unchanged": true,
+  "longitudinal_bytes_unchanged": true,
+  "ui": {
+    "scope": "Four actual production desktop EN/ES Chromium semantic journeys; not a full mobile matrix or byte-hash check",
+    "verified": [
+      "CVE-2020-15175 detail and aggregate engineering",
+      "coverage warning and exact counters",
+      "EPSS percentage 69.859% to 69.753%; CVSS unknown",
+      "modal no observed overflow"
+    ],
+    "app_origin_console_errors_observed": false
+  },
+  "known_limits": [
+    "No first natural proof-version-2 closure yet observed; no forced collection.",
+    "A public descriptor is not stage availability or independent content recomputation; raw batch not exported.",
+    "Content integrity under trusted archive, not provider signature/source truth, no retroactive proof of legacy, no whole-history continuous audit.",
+    "No production rollback; compiled v76 read-only local witness only."
+  ]
+}
