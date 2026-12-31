@@ -1,0 +1,213 @@
+{
+  "schema": 1,
+  "stage": "POST_RELEASE_PUBLIC_READBACK",
+  "site_source": "e7ffd2bcdef58dffd5937f361c63441f6b7faafe",
+  "github_source_commit": "127248f8cda9dad1a029729d14f755a0513707ab",
+  "github_pr": 107,
+  "ci": {
+    "run": 52940809067,
+    "completed_jobs": 4,
+    "failed_jobs": 0
+  },
+  "source_parity": {
+    "common_blobs_and_modes": 156,
+    "github_only_compatibility": 3,
+    "historical_reports_unchanged": 336
+  },
+  "readback": {
+    "observed_at": "2026-12-31T09:35:41.431173+00:00",
+    "version": 76,
+    "source": "e7ffd2bcdef58dffd5937f361c63441f6b7faafe",
+    "checks": [
+      {
+        "alias": "alias",
+        "route": "health",
+        "status": 200,
+        "url": "https://cyberdaily.jimblogic.chatgpt.site/api/health",
+        "sha256": "40dffd246fb609b55f5494585ee9508b16e316d1b31e4360e02355c43b359fb0",
+        "bytes": 2836,
+        "cache_control": "no-store"
+      },
+      {
+        "alias": "alias",
+        "route": "daily",
+        "status": 200,
+        "url": "https://cyberdaily.jimblogic.chatgpt.site/api/daily?date=2026-12-31",
+        "sha256": "895f1e4039bfbdb7fa2021b09b4f99b937f803c240e6f8a03fd00f84131638d9",
+        "bytes": 263956,
+        "cache_control": "no-store"
+      },
+      {
+        "alias": "alias",
+        "route": "longitudinal",
+        "status": 200,
+        "url": "https://cyberdaily.jimblogic.chatgpt.site/api/longitudinal",
+        "sha256": "6740d60e41695157eb6ef7c78fd48dceabf87df7251df4fdf1b55e9373f4218d",
+        "bytes": 453,
+        "cache_control": "no-store"
+      },
+      {
+        "alias": "alias",
+        "route": "reliability",
+        "status": 200,
+        "url": "https://cyberdaily.jimblogic.chatgpt.site/api/reliability",
+        "sha256": "eb39082fd8c2e9956cc1dae9a66aceb8ca78d2c9d168818155473d58d2ed83fa",
+        "bytes": 1330,
+        "cache_control": "no-store"
+      },
+      {
+        "alias": "canonical",
+        "route": "health",
+        "status": 200,
+        "url": "https://cyberdaily.jimblogic.chatgpt.site/api/health",
+        "sha256": "9f6c85c0a11164a4ed4bb3c58f701183eea2f291052e5cd3e628b4a35e6bdb53",
+        "bytes": 2836,
+        "cache_control": "no-store"
+      },
+      {
+        "alias": "canonical",
+        "route": "daily",
+        "status": 200,
+        "url": "https://cyberdaily.jimblogic.chatgpt.site/api/daily?date=2026-12-31",
+        "sha256": "895f1e4039bfbdb7fa2021b09b4f99b937f803c240e6f8a03fd00f84131638d9",
+        "bytes": 263956,
+        "cache_control": "no-store"
+      },
+      {
+        "alias": "canonical",
+        "route": "longitudinal",
+        "status": 200,
+        "url": "https://cyberdaily.jimblogic.chatgpt.site/api/longitudinal",
+        "sha256": "6740d60e41695157eb6ef7c78fd48dceabf87df7251df4fdf1b55e9373f4218d",
+        "bytes": 453,
+        "cache_control": "no-store"
+      },
+      {
+        "alias": "canonical",
+        "route": "reliability",
+        "status": 200,
+        "url": "https://cyberdaily.jimblogic.chatgpt.site/api/reliability",
+        "sha256": "0bff71032a26e4bd92f92c7abcfec69f4308f1826d7ebc4592f3bbfb96b6ef3b",
+        "bytes": 1330,
+        "cache_control": "no-store"
+      }
+    ],
+    "daily_bytes_unchanged": true,
+    "longitudinal_original_values_unchanged_except_complete": true,
+    "explicit_gaps": 4,
+    "reconciliation_required": true,
+    "scope": "Read-only public GET requests; no collection, no production data writes."
+  },
+  "retained_assets": [
+    {
+      "origin": "https://cyberdaily.jimblogic.chatgpt.site",
+      "path": "assets/dashboard-Bi-Q3tLV.js",
+      "sha256": "4ecbc90a54b85f93130a5e3e5d93d5508ed981f264a642b92535ebcdc38ee391",
+      "bytes": 218275,
+      "status": 200
+    },
+    {
+      "origin": "https://cyberdaily.jimblogic.chatgpt.site",
+      "path": "assets/index-BigS88LV.css",
+      "sha256": "3e1bfa77f597f8244bc330fef219561a3bb2aedbec405390f05e010ab6df08ee",
+      "bytes": 107988,
+      "status": 200
+    },
+    {
+      "origin": "https://cyberdaily.jimblogic.chatgpt.site",
+      "path": "assets/index-CBit5As_.js",
+      "sha256": "d0872b130a279b3292ce95e74260c92c61fc2b98d46a74065bf7e624224d161a",
+      "bytes": 82224,
+      "status": 200
+    },
+    {
+      "origin": "https://cyberdaily.jimblogic.chatgpt.site",
+      "path": "assets/index-R35CYyI7.css",
+      "sha256": "d3bd36a0837ded1cda323dd40b681b6ba0bee5cb8cdf25715c3077370728d32a",
+      "bytes": 108011,
+      "status": 200
+    },
+    {
+      "origin": "https://cyberdaily.jimblogic.chatgpt.site",
+      "path": "assets/layout-segment-context-CGwHRMAb.js",
+      "sha256": "a67bef09b782a1d476018e141fb993b5d6bbd3765a56c4c9475dbc4374a568bf",
+      "bytes": 288,
+      "status": 200
+    },
+    {
+      "origin": "https://cyberdaily.jimblogic.chatgpt.site",
+      "path": "assets/link-C0BgRWGh.js",
+      "sha256": "18d7c73d70124d31b300032df55b189dcd8c894e18b4c1061c7d12ba34a0c4fb",
+      "bytes": 9586,
+      "status": 200
+    },
+    {
+      "origin": "https://cyberdaily.jimblogic.chatgpt.site",
+      "path": "assets/router-Drjbabjm.js",
+      "sha256": "b019420341c9576fd22cb53941a0e18555ab8c75a95c7741eb448516ec1e210a",
+      "bytes": 9000,
+      "status": 200
+    },
+    {
+      "origin": "https://cyberdailylog.jimblogic.chatgpt.site",
+      "path": "assets/dashboard-Bi-Q3tLV.js",
+      "sha256": "4ecbc90a54b85f93130a5e3e5d93d5508ed981f264a642b92535ebcdc38ee391",
+      "bytes": 218275,
+      "status": 200
+    },
+    {
+      "origin": "https://cyberdailylog.jimblogic.chatgpt.site",
+      "path": "assets/index-BigS88LV.css",
+      "sha256": "3e1bfa77f597f8244bc330fef219561a3bb2aedbec405390f05e010ab6df08ee",
+      "bytes": 107988,
+      "status": 200
+    },
+    {
+      "origin": "https://cyberdailylog.jimblogic.chatgpt.site",
+      "path": "assets/index-CBit5As_.js",
+      "sha256": "d0872b130a279b3292ce95e74260c92c61fc2b98d46a74065bf7e624224d161a",
+      "bytes": 82224,
+      "status": 200
+    },
+    {
+      "origin": "https://cyberdailylog.jimblogic.chatgpt.site",
+      "path": "assets/index-R35CYyI7.css",
+      "sha256": "d3bd36a0837ded1cda323dd40b681b6ba0bee5cb8cdf25715c3077370728d32a",
+      "bytes": 108011,
+      "status": 200
+    },
+    {
+      "origin": "https://cyberdailylog.jimblogic.chatgpt.site",
+      "path": "assets/layout-segment-context-CGwHRMAb.js",
+      "sha256": "a67bef09b782a1d476018e141fb993b5d6bbd3765a56c4c9475dbc4374a568bf",
+      "bytes": 288,
+      "status": 200
+    },
+    {
+      "origin": "https://cyberdailylog.jimblogic.chatgpt.site",
+      "path": "assets/link-C0BgRWGh.js",
+      "sha256": "18d7c73d70124d31b300032df55b189dcd8c894e18b4c1061c7d12ba34a0c4fb",
+      "bytes": 9586,
+      "status": 200
+    },
+    {
+      "origin": "https://cyberdailylog.jimblogic.chatgpt.site",
+      "path": "assets/router-Drjbabjm.js",
+      "sha256": "b019420341c9576fd22cb53941a0e18555ab8c75a95c7741eb448516ec1e210a",
+      "bytes": 9000,
+      "status": 200
+    }
+  ],
+  "ui": {
+    "scope": "Four actual production EN/ES browser journeys; no physical mobile or full matrix claim",
+    "verified": [
+      "CVE detail and aggregate engineering",
+      "coverage warning and exact counters",
+      "EPSS percentage",
+      "keyboard focus and 44px controls"
+    ],
+    "desktop_overflow_observed": false,
+    "app_origin_console_errors_observed": false,
+    "summary_sha256": "bf1061cc5318b14d9e3ae3e7c4b0eddc95e6beb2bb65f76607184c545431b795"
+  }
+}
