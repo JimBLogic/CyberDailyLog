@@ -1,0 +1,676 @@
+{
+  "schema": 1,
+  "stage": "CANDIDATE_PREPARED_NOT_DEPLOYED",
+  "site_base": "e7ffd2bcdef58dffd5937f361c63441f6b7faafe",
+  "github_base": "ef93958e344865af68a2cdd0d287dd0f635f596a",
+  "scope": "No production writes, upstream collection, archive reconstruction or schedule changes.",
+  "baseline": {
+    "site_version": 76,
+    "local_tests": 267,
+    "public": {
+      "observed_at": "2026-12-31T09:48:55.872515+00:00",
+      "source": "e7ffd2bcdef58dffd5937f361c63441f6b7faafe",
+      "core": {
+        "date": "2026-12-31",
+        "publishedAt": "2026-12-31T04:05:41.955Z",
+        "publicationId": "sites-2026-12-31-5fd7a077-958e-476c-9f71-840d4cac784f",
+        "coreComplete": true,
+        "withinDeadline": true
+      },
+      "longitudinal": {
+        "schema": 1,
+        "source": "checkpoint",
+        "complete": false,
+        "firstDate": "2026-11-30",
+        "lastDate": "2026-12-31",
+        "observedCount": 6634,
+        "sampleCloses": 28,
+        "receivedCloses": 3,
+        "changes": 8313,
+        "sampleExits": 2768,
+        "sampleReturns": 10,
+        "missingInReplay": 4,
+        "invalidSidecars": 0,
+        "missingExpectedSidecars": 0,
+        "continuityGaps": 4,
+        "pendingCloses": 0,
+        "reconciliationRequired": true,
+        "legacyCount": 80525,
+        "legacyUpdatedAt": "2026-11-04T11:05:59+00:00",
+        "id": null,
+        "historical": null,
+        "entry": null
+      },
+      "reliability": {
+        "on-time": 18,
+        "late": 6,
+        "untimed": 0,
+        "not-verified": 4
+      },
+      "response_sha256": {
+        "health": {
+          "status": 200,
+          "sha256": "909410170da5596f548e436d3351740c0e74ae463fbe60fef3d3e0df1a351012",
+          "bytes": 2836
+        },
+        "daily": {
+          "status": 200,
+          "sha256": "895f1e4039bfbdb7fa2021b09b4f99b937f803c240e6f8a03fd00f84131638d9",
+          "bytes": 263956
+        },
+        "longitudinal": {
+          "status": 200,
+          "sha256": "6740d60e41695157eb6ef7c78fd48dceabf87df7251df4fdf1b55e9373f4218d",
+          "bytes": 453
+        },
+        "reliability": {
+          "status": 200,
+          "sha256": "40ddb47e4398c945e5d5488ded104d5b40bf877c10c8900e299a55a7ab2249e4",
+          "bytes": 1330
+        }
+      },
+      "scope": "read-only public GET, no forced collection"
+    }
+  },
+  "candidate": {
+    "local_tests": 297,
+    "failed": 0,
+    "skipped": 0,
+    "targeted_qa": "53/53; exact same 53 tests on v76 29 PASS 24 expected assertion RED",
+    "helper_tests": "6/6 deterministic; 19 field mutations and parser/shape/proof/cap test vectors",
+    "compiled_stage": "1/1 no skips, actual compiled Worker + independent local R2 variants exact/missing/changed/wrong-slot and recovery before collection",
+    "types_lint_build_artifact": "PASS; zero ESLint problems",
+    "site_mirror": "162/162 exact source bytes; 3 GitHub-only compatibility files excluded",
+    "source_files": [
+      {
+        "path": "docs/CTI_CONTENT_PROOF.es.md",
+        "sha256": "854a59bdedc704f1bedb6927452cd25bad8ff85a0e00e99a9b169a0009a2bee8"
+      },
+      {
+        "path": "docs/CTI_CONTENT_PROOF.md",
+        "sha256": "ee6dfc46a0ad5e658f05472b6fe09cb80d0d4639af8b3cf941a5460451a8bf8b"
+      },
+      {
+        "path": "docs/CTI_CONTINUITY.es.md",
+        "sha256": "2dcd80e0664ea9a793c2b08cdf1e21c3f5f4ac432dc25daee0a7770512719d06"
+      },
+      {
+        "path": "docs/CTI_CONTINUITY.md",
+        "sha256": "48e4217e4755e620ac5040feaf4941bd7a955f595b2b8b30b8435d0829514724"
+      },
+      {
+        "path": "lib/native-batch-proof.ts",
+        "sha256": "5f7b6af63f755f984cacc84bf764b2295b579dcc18c3b62f5cfb5834d3711857"
+      },
+      {
+        "path": "lib/native-longitudinal-store.ts",
+        "sha256": "b146f77ad86c20b66bb07dc106421c7228bbecbc4f67f2106d3e5ab2d766bcfe"
+      },
+      {
+        "path": "lib/sites-data.ts",
+        "sha256": "a755a6471766b74e15834e1aeedf281b5716af06563fde1528814a90c74f829d"
+      },
+      {
+        "path": "lib/types.ts",
+        "sha256": "4a6ff8d45e42798b5127be116b59c145fa9eab9c476eac4890a190fccbeba796"
+      },
+      {
+        "path": "tests/crash-readback-continuity.test.mjs",
+        "sha256": "dc8a1437f69e298efe6872a2bffa95a742068c5771123107347149efb313ed80"
+      },
+      {
+        "path": "tests/cryptographic-continuity.test.mjs",
+        "sha256": "4f99f778786544d6de22879fd27136d6005835cb22c9716760024e605d06d170"
+      },
+      {
+        "path": "tests/native-batch-proof.test.mjs",
+        "sha256": "c28bcf8e5ebfc680c323d2e79e4d4c09a6c5c89f262ad1347be584c6a1cea9cf"
+      },
+      {
+        "path": "tests/native-stage-workerd.test.mjs",
+        "sha256": "10e1f95a48fe5103980564cea478a61492d4382d544314d711222aa591c9af63"
+      },
+      {
+        "path": "tests/sites-native-workerd.test.mjs",
+        "sha256": "f66424ae3648e2094f4c4c428dbf2c180d71347d38c9d54a386aede50a296bac"
+      },
+      {
+        "path": "tests/sites-native.test.mjs",
+        "sha256": "c041e63a0d1753e8deec68fef9fa7a009c4bb0950b9cdc53f2fbfaa4b9be8b63"
+      }
+    ]
+  },
+  "wire": {
+    "expected_evidence_lane": "received-v1",
+    "longitudinalProofVersion": 2,
+    "descriptor": "slot:0|1|2 plus batch.schema:1 algorithm:SHA-256 digest byteLength; missing descriptor = incomplete",
+    "algorithm": "SHA-256(UTF8(CyberDailyLog/native-received-batch/v1+NUL)||UTF8(canonical JSON))",
+    "bound_all_rows": true,
+    "independent_signature": false,
+    "max_staged_payload_bytes_per_slot": 2097152,
+    "max_slots_per_date": 3
+  },
+  "rollback": {
+    "abandoned_unknown_marker_red": {
+      "core_valid": true,
+      "complete": true,
+      "receivedCloses": 0,
+      "missingExpectedSidecars": 0,
+      "mutation": false,
+      "outbound": 0,
+      "published": false
+    },
+    "final_compiled_test": "1/1 no skips; exact old v76 source rebuilt",
+    "witnesses": [
+      {
+        "withCheckpoint": false,
+        "healthCore": true,
+        "dailyCore": true,
+        "archivePublicationUnchanged": true,
+        "source": "archive-replay",
+        "complete": false,
+        "receivedCloses": 0,
+        "sampleCloses": 1,
+        "invalidSidecars": 0,
+        "missingExpectedSidecars": 1,
+        "sentinel": null,
+        "mutation": false,
+        "outbound": 0
+      },
+      {
+        "withCheckpoint": true,
+        "healthCore": true,
+        "dailyCore": true,
+        "archivePublicationUnchanged": true,
+        "source": "checkpoint",
+        "complete": false,
+        "receivedCloses": 1,
+        "sampleCloses": 1,
+        "invalidSidecars": 0,
+        "missingExpectedSidecars": 1,
+        "sentinel": {
+          "first": "2026-12-31",
+          "last": "2026-12-31",
+          "inSample": false,
+          "observations": 1,
+          "changes": 1,
+          "events": [
+            {
+              "date": "2026-12-31",
+              "kind": "kev-observed"
+            }
+          ],
+          "kev": {
+            "date": "2026-12-31",
+            "value": true
+          },
+          "ransomware": {
+            "date": "2026-12-31",
+            "value": false
+          }
+        },
+        "mutation": false,
+        "outbound": 0
+      }
+    ],
+    "portable_fixture_path": "qa/cti/rollback-v76-workerd.test.mjs",
+    "scope": "read-only downgrade, not arbitrary future old-updater writes or full historical audit; no schema migration"
+  },
+  "benchmark": {
+    "synthetic_local_Node24_VM_medians_ms": [
+      {
+        "rows": 160,
+        "bytes": 27025,
+        "hash": 1.53,
+        "verify": 1.52
+      },
+      {
+        "rows": 3300,
+        "bytes": 500104,
+        "hash": 19.61,
+        "verify": 16.94
+      },
+      {
+        "rows": 10000,
+        "bytes": 1509585,
+        "hash": 52.31,
+        "verify": 56.97
+      }
+    ],
+    "oversized_10000_bytes_rejected": 2150691,
+    "not_production_measurement": true
+  },
+  "client_compatibility": {
+    "predecessors": [
+      "v76 e7ffd2bc exact current asset readback 28/28",
+      "v75 605d49b8 rebuilt 28/28 matches documented hashes"
+    ],
+    "style_diff": {
+      "predecessorAssets": 28,
+      "candidateAssets": 28,
+      "matched": 27,
+      "oldCss": "index-BrsLi4_g.css",
+      "newCss": "index-CB3sLnP9.css",
+      "removedRules": [],
+      "newRules": [
+        "[[\"@layer utilities\"],\".invisible\",[\"visibility:hidden\"]]"
+      ],
+      "clientManifestUnchanged": true
+    },
+    "retention": {
+      "schema": "cdl-client-asset-compat-v1",
+      "currentManifestSha256": "e7551fd2139404a8fde126d410f1689898c59c1f6df20ea7b0172875255d4663",
+      "predecessors": [
+        {
+          "manifestSha256": "e7551fd2139404a8fde126d410f1689898c59c1f6df20ea7b0172875255d4663",
+          "assets": [
+            {
+              "path": "assets/ClearLocalPreferencesButton-B-RA8zT9.js",
+              "sha256": "974123b6b60e2a36cacd8f79924c7b47de4aae9ef4cd55ba0d2a147bc0e9f38b",
+              "bytes": 904
+            },
+            {
+              "path": "assets/dashboard-CnYwxuJC.js",
+              "sha256": "02ae940f0b7b7ff20d6ec0d31b6797376360d3aecc0ca72d80929a6675e5b905",
+              "bytes": 220281
+            },
+            {
+              "path": "assets/framework-CIWH7OBj.js",
+              "sha256": "a1c80f9500c7cfe01537838c998a252e154294fa9844f26ac0d14a42abc1c033",
+              "bytes": 218915
+            },
+            {
+              "path": "assets/index-CPSaETy6.js",
+              "sha256": "56a9843bb061b73b2af88c98d2c6e99b6c2c2f1dd033ff73e958257875f90e9d",
+              "bytes": 82224
+            },
+            {
+              "path": "assets/layout-segment-context-DKQZOIE5.js",
+              "sha256": "7df5f5bf44b6460110fe1b0ea59be06d24bfb8fb2a62d0164dfe990818fb4a4e",
+              "bytes": 288
+            },
+            {
+              "path": "assets/link-Bu6bc1h3.js",
+              "sha256": "4cd8cd781b4edbf427c7b3b9222ca12a523a4c64b071ab83c15309e72e9e84ff",
+              "bytes": 9586
+            },
+            {
+              "path": "assets/local-preferences-CfqLkm21.js",
+              "sha256": "35a5bbafc0ca3ce4835089892dbd7741fc93fa1e377974f4c9324f144dec226a",
+              "bytes": 1536
+            },
+            {
+              "path": "assets/rolldown-runtime-XKyaHtl9.js",
+              "sha256": "548d1dbf321e7d2ae804fcc158b588706a7c52f8ca175de1490c6ccb4dbe55b7",
+              "bytes": 726
+            },
+            {
+              "path": "assets/router-CjizuC-X.js",
+              "sha256": "a0ae272c4277f6877cae20f46c751129d36fb1e484a205798f3a2ecedb6ec2bc",
+              "bytes": 9000
+            },
+            {
+              "path": "assets/theme-toggle-DPo5kSss.js",
+              "sha256": "231ec6c199d7380173c3d46eb5c02db97c236cdedb64360a01c144ce5d2f856f",
+              "bytes": 1158
+            }
+          ],
+          "unlistedVerifiedIdentical": [
+            {
+              "path": "assets/archivo-black-latin-400-normal-BTVu2TQR.woff2",
+              "sha256": "25f33e61cf995abd6be62931cf03bf427286259177b43618cc410ee0157cfd30",
+              "bytes": 18604
+            },
+            {
+              "path": "assets/archivo-black-latin-400-normal-HW9MwEcM.woff",
+              "sha256": "d02e2312fd11842ead4e6de49733501d34f6980dbebf5807798eafe7dc3d648e",
+              "bytes": 13004
+            },
+            {
+              "path": "assets/archivo-black-latin-ext-400-normal--j5WRK12.woff",
+              "sha256": "98a2e04f869b97c8f2627b69699fd3a71839e2cfea3e9b79c75b48daac2d07af",
+              "bytes": 8784
+            },
+            {
+              "path": "assets/archivo-black-latin-ext-400-normal-DQAASfvW.woff2",
+              "sha256": "a69dfe4ff8ea7fd225bc3c1fe703866e9ec308024bbac1b27cd76cc63f5e3e54",
+              "bytes": 14332
+            },
+            {
+              "path": "assets/inter-cyrillic-ext-wght-normal-BOeWTOD4.woff2",
+              "sha256": "ca157063339ac4ad418f214f3abfed119b0798ab4d377386ce5c9e5a7a435ebd",
+              "bytes": 25960
+            },
+            {
+              "path": "assets/inter-cyrillic-wght-normal-DqGufNeO.woff2",
+              "sha256": "71d5ee93cc1e9f1d520a3a8b66456de18c7879d8df09d57fcd2eaff75fef0075",
+              "bytes": 18748
+            },
+            {
+              "path": "assets/inter-greek-ext-wght-normal-DlzME5K_.woff2",
+              "sha256": "6e9e020a25f9b56d418f2c085b1d3c09725a4da23fe693a5b463064606732190",
+              "bytes": 11232
+            },
+            {
+              "path": "assets/inter-greek-wght-normal-CkhJZR-_.woff2",
+              "sha256": "1be3448e292fbf05ffe176fe1e43f135013d50b1e7d324ad1a558f623d3bb6f6",
+              "bytes": 18996
+            },
+            {
+              "path": "assets/inter-latin-ext-wght-normal-DO1Apj_S.woff2",
+              "sha256": "34b9c504cab7a73e37b746343a449132e56cf7b5481af2cb81dc74dcff25c956",
+              "bytes": 85068
+            },
+            {
+              "path": "assets/inter-latin-wght-normal-Dx4kXJAl.woff2",
+              "sha256": "3100e775e8616cd2611beecfa23a4263d7037586789b43f035236a2e6fbd4c62",
+              "bytes": 48256
+            },
+            {
+              "path": "assets/inter-vietnamese-wght-normal-CBcvBZtf.woff2",
+              "sha256": "5c66f9e07e90c6d4ac4922cc68d60de26c17b1858e677fb5e603fce3952b3ff2",
+              "bytes": 10252
+            },
+            {
+              "path": "assets/source-serif-4-cyrillic-ext-wght-normal-cHuGMAiY.woff2",
+              "sha256": "f423aab1098e5b0dae59d200aadbb9433e687f505425c7e73d1f65ae2b59016e",
+              "bytes": 18064
+            },
+            {
+              "path": "assets/source-serif-4-cyrillic-wght-normal-DwHjdM4S.woff2",
+              "sha256": "25e85aef8acff54f91ea7e85c9c2c260caf97101fdef194ed6b8b58bc34ce3eb",
+              "bytes": 36468
+            },
+            {
+              "path": "assets/source-serif-4-greek-wght-normal-ece1310W.woff2",
+              "sha256": "d84b0c5fda036126b6bb9205b144500fe08fec6d54d8bdd60645bc3e6577490b",
+              "bytes": 20228
+            },
+            {
+              "path": "assets/source-serif-4-latin-ext-wght-normal-CxNHBx-q.woff2",
+              "sha256": "41529a5b38008d9ea01e28ec18693a714a3216669ee477d83a5b9db999369625",
+              "bytes": 42040
+            },
+            {
+              "path": "assets/source-serif-4-latin-wght-normal-D9elroTD.woff2",
+              "sha256": "c1df4596be5029233ed2afbb8b2f6ea20784b3fb1aa5d6b5c6519ccd85eb3dfb",
+              "bytes": 50824
+            },
+            {
+              "path": "assets/source-serif-4-vietnamese-wght-normal-D-yuW59g.woff2",
+              "sha256": "63b54e70d3bfb018162640bfb0015be46a2ec96f3c00d4170c8a02d0ff9d5abd",
+              "bytes": 13448
+            }
+          ],
+          "unlistedRetained": [
+            {
+              "path": "assets/index-BrsLi4_g.css",
+              "sha256": "bc7299c389b3d480ce14cb4b4c489ce13a3b1985007e21291b176233de14ffa8",
+              "bytes": 108100
+            }
+          ]
+        },
+        {
+          "manifestSha256": "cbf86b0c641acf4c80bbe9b29560ac832649e09021a3e16f4e784f3948549bfd",
+          "assets": [
+            {
+              "path": "assets/ClearLocalPreferencesButton-B-RA8zT9.js",
+              "sha256": "974123b6b60e2a36cacd8f79924c7b47de4aae9ef4cd55ba0d2a147bc0e9f38b",
+              "bytes": 904
+            },
+            {
+              "path": "assets/dashboard-Bi-Q3tLV.js",
+              "sha256": "4ecbc90a54b85f93130a5e3e5d93d5508ed981f264a642b92535ebcdc38ee391",
+              "bytes": 218275
+            },
+            {
+              "path": "assets/framework-CIWH7OBj.js",
+              "sha256": "a1c80f9500c7cfe01537838c998a252e154294fa9844f26ac0d14a42abc1c033",
+              "bytes": 218915
+            },
+            {
+              "path": "assets/index-CBit5As_.js",
+              "sha256": "d0872b130a279b3292ce95e74260c92c61fc2b98d46a74065bf7e624224d161a",
+              "bytes": 82224
+            },
+            {
+              "path": "assets/layout-segment-context-CGwHRMAb.js",
+              "sha256": "a67bef09b782a1d476018e141fb993b5d6bbd3765a56c4c9475dbc4374a568bf",
+              "bytes": 288
+            },
+            {
+              "path": "assets/link-C0BgRWGh.js",
+              "sha256": "18d7c73d70124d31b300032df55b189dcd8c894e18b4c1061c7d12ba34a0c4fb",
+              "bytes": 9586
+            },
+            {
+              "path": "assets/local-preferences-CfqLkm21.js",
+              "sha256": "35a5bbafc0ca3ce4835089892dbd7741fc93fa1e377974f4c9324f144dec226a",
+              "bytes": 1536
+            },
+            {
+              "path": "assets/rolldown-runtime-XKyaHtl9.js",
+              "sha256": "548d1dbf321e7d2ae804fcc158b588706a7c52f8ca175de1490c6ccb4dbe55b7",
+              "bytes": 726
+            },
+            {
+              "path": "assets/router-Drjbabjm.js",
+              "sha256": "b019420341c9576fd22cb53941a0e18555ab8c75a95c7741eb448516ec1e210a",
+              "bytes": 9000
+            },
+            {
+              "path": "assets/theme-toggle-DPo5kSss.js",
+              "sha256": "231ec6c199d7380173c3d46eb5c02db97c236cdedb64360a01c144ce5d2f856f",
+              "bytes": 1158
+            }
+          ],
+          "unlistedVerifiedIdentical": [
+            {
+              "path": "assets/archivo-black-latin-400-normal-BTVu2TQR.woff2",
+              "sha256": "25f33e61cf995abd6be62931cf03bf427286259177b43618cc410ee0157cfd30",
+              "bytes": 18604
+            },
+            {
+              "path": "assets/archivo-black-latin-400-normal-HW9MwEcM.woff",
+              "sha256": "d02e2312fd11842ead4e6de49733501d34f6980dbebf5807798eafe7dc3d648e",
+              "bytes": 13004
+            },
+            {
+              "path": "assets/archivo-black-latin-ext-400-normal--j5WRK12.woff",
+              "sha256": "98a2e04f869b97c8f2627b69699fd3a71839e2cfea3e9b79c75b48daac2d07af",
+              "bytes": 8784
+            },
+            {
+              "path": "assets/archivo-black-latin-ext-400-normal-DQAASfvW.woff2",
+              "sha256": "a69dfe4ff8ea7fd225bc3c1fe703866e9ec308024bbac1b27cd76cc63f5e3e54",
+              "bytes": 14332
+            },
+            {
+              "path": "assets/inter-cyrillic-ext-wght-normal-BOeWTOD4.woff2",
+              "sha256": "ca157063339ac4ad418f214f3abfed119b0798ab4d377386ce5c9e5a7a435ebd",
+              "bytes": 25960
+            },
+            {
+              "path": "assets/inter-cyrillic-wght-normal-DqGufNeO.woff2",
+              "sha256": "71d5ee93cc1e9f1d520a3a8b66456de18c7879d8df09d57fcd2eaff75fef0075",
+              "bytes": 18748
+            },
+            {
+              "path": "assets/inter-greek-ext-wght-normal-DlzME5K_.woff2",
+              "sha256": "6e9e020a25f9b56d418f2c085b1d3c09725a4da23fe693a5b463064606732190",
+              "bytes": 11232
+            },
+            {
+              "path": "assets/inter-greek-wght-normal-CkhJZR-_.woff2",
+              "sha256": "1be3448e292fbf05ffe176fe1e43f135013d50b1e7d324ad1a558f623d3bb6f6",
+              "bytes": 18996
+            },
+            {
+              "path": "assets/inter-latin-ext-wght-normal-DO1Apj_S.woff2",
+              "sha256": "34b9c504cab7a73e37b746343a449132e56cf7b5481af2cb81dc74dcff25c956",
+              "bytes": 85068
+            },
+            {
+              "path": "assets/inter-latin-wght-normal-Dx4kXJAl.woff2",
+              "sha256": "3100e775e8616cd2611beecfa23a4263d7037586789b43f035236a2e6fbd4c62",
+              "bytes": 48256
+            },
+            {
+              "path": "assets/inter-vietnamese-wght-normal-CBcvBZtf.woff2",
+              "sha256": "5c66f9e07e90c6d4ac4922cc68d60de26c17b1858e677fb5e603fce3952b3ff2",
+              "bytes": 10252
+            },
+            {
+              "path": "assets/source-serif-4-cyrillic-ext-wght-normal-cHuGMAiY.woff2",
+              "sha256": "f423aab1098e5b0dae59d200aadbb9433e687f505425c7e73d1f65ae2b59016e",
+              "bytes": 18064
+            },
+            {
+              "path": "assets/source-serif-4-cyrillic-wght-normal-DwHjdM4S.woff2",
+              "sha256": "25e85aef8acff54f91ea7e85c9c2c260caf97101fdef194ed6b8b58bc34ce3eb",
+              "bytes": 36468
+            },
+            {
+              "path": "assets/source-serif-4-greek-wght-normal-ece1310W.woff2",
+              "sha256": "d84b0c5fda036126b6bb9205b144500fe08fec6d54d8bdd60645bc3e6577490b",
+              "bytes": 20228
+            },
+            {
+              "path": "assets/source-serif-4-latin-ext-wght-normal-CxNHBx-q.woff2",
+              "sha256": "41529a5b38008d9ea01e28ec18693a714a3216669ee477d83a5b9db999369625",
+              "bytes": 42040
+            },
+            {
+              "path": "assets/source-serif-4-latin-wght-normal-D9elroTD.woff2",
+              "sha256": "c1df4596be5029233ed2afbb8b2f6ea20784b3fb1aa5d6b5c6519ccd85eb3dfb",
+              "bytes": 50824
+            },
+            {
+              "path": "assets/source-serif-4-vietnamese-wght-normal-D-yuW59g.woff2",
+              "sha256": "63b54e70d3bfb018162640bfb0015be46a2ec96f3c00d4170c8a02d0ff9d5abd",
+              "bytes": 13448
+            }
+          ],
+          "unlistedRetained": [
+            {
+              "path": "assets/index-R35CYyI7.css",
+              "sha256": "d3bd36a0837ded1cda323dd40b681b6ba0bee5cb8cdf25715c3077370728d32a",
+              "bytes": 108011
+            }
+          ]
+        }
+      ],
+      "retained": [
+        {
+          "path": "assets/dashboard-Bi-Q3tLV.js",
+          "sha256": "4ecbc90a54b85f93130a5e3e5d93d5508ed981f264a642b92535ebcdc38ee391",
+          "bytes": 218275,
+          "source": "manifest"
+        },
+        {
+          "path": "assets/index-BrsLi4_g.css",
+          "sha256": "bc7299c389b3d480ce14cb4b4c489ce13a3b1985007e21291b176233de14ffa8",
+          "bytes": 108100,
+          "source": "unlisted-css-or-font"
+        },
+        {
+          "path": "assets/index-CBit5As_.js",
+          "sha256": "d0872b130a279b3292ce95e74260c92c61fc2b98d46a74065bf7e624224d161a",
+          "bytes": 82224,
+          "source": "manifest"
+        },
+        {
+          "path": "assets/index-R35CYyI7.css",
+          "sha256": "d3bd36a0837ded1cda323dd40b681b6ba0bee5cb8cdf25715c3077370728d32a",
+          "bytes": 108011,
+          "source": "unlisted-css-or-font"
+        },
+        {
+          "path": "assets/layout-segment-context-CGwHRMAb.js",
+          "sha256": "a67bef09b782a1d476018e141fb993b5d6bbd3765a56c4c9475dbc4374a568bf",
+          "bytes": 288,
+          "source": "manifest"
+        },
+        {
+          "path": "assets/link-C0BgRWGh.js",
+          "sha256": "18d7c73d70124d31b300032df55b189dcd8c894e18b4c1061c7d12ba34a0c4fb",
+          "bytes": 9586,
+          "source": "manifest"
+        },
+        {
+          "path": "assets/router-Drjbabjm.js",
+          "sha256": "b019420341c9576fd22cb53941a0e18555ab8c75a95c7741eb448516ec1e210a",
+          "bytes": 9000,
+          "source": "manifest"
+        }
+      ],
+      "bytesAdded": 535484,
+      "filesAdded": 7,
+      "retainedBytes": 535484,
+      "retainedFiles": 7,
+      "compatibilityBudgetFiles": 24,
+      "compatibilityBudgetBytes": 989792
+    },
+    "idempotent_additions": 0,
+    "http_fixture_scope": "Exact final retained artifact HTTP fixture verifies old/current documents and exact old/current assets, no real browser execution",
+    "http_fixture": {
+      "scope": "HTTP-only two-build isolated fixture, not real browser execution",
+      "old_document_marker": "previous",
+      "new_document_marker": "current",
+      "assets_exact": {
+        "previous": 28,
+        "current": 35
+      },
+      "fixture": {
+        "synthetic": true,
+        "storedObjects": 3,
+        "bytesUnchanged": true,
+        "blockedOutbound": 0,
+        "previousWorker": {
+          "storedObjects": 3,
+          "bytesUnchanged": true,
+          "blockedOutbound": 0,
+          "htmlRequests": 1
+        }
+      },
+      "longitudinal_fields_present": true
+    }
+  },
+  "logs": {
+    "v76-baseline-npm-test.log": "31535c5b23ae51ff2dec48f7b524e4e2a561f9663b1921efc212c91a03e3619a",
+    "r6-rollback-compatible-final-npm-test.log": "b38d4e1857ad762e3ed4413d094f7a859a872b1aa2c9b52c3efb4c7e5fc54b3c",
+    "r6-compat-lint.log": "ca549c7a3fc410083e71df8fb8ffbf29ed00a1e18bd3f0c19a6e6fe6c4bc0955",
+    "r6-compat-typecheck.log": "a2408697323d69a65dc159af890bb6405c623cc4c09973dbeb1be584ddfcc5c2",
+    "r6-portable-rollback.log": "8e2c805a25e09b80ba69391e4aafff24b061e2d8b024b4e5e8a572f0bda326be"
+  },
+  "github_only_source": [
+    {
+      "path": "README.md",
+      "sha256": "ba9e32c7ab23c157efec6ce7200842af09096d8ac14091116e968c51d47b50af"
+    },
+    {
+      "path": "README.es.md",
+      "sha256": "03be90fa5e1ed83c6a18f8198d4e1c6399add3fa88fddd276ce8e1ff3dd7a888"
+    },
+    {
+      "path": "qa/cti/README.es.md",
+      "sha256": "6999382af4e6d0c47dbd8f3be05e878e75b32f71378660f3ccb08f123d6381db"
+    },
+    {
+      "path": "qa/cti/README.md",
+      "sha256": "181dda4f12b0cb4d03b2f1e09df3f523ef6e9fd9345eac82529cfb72ca9c80c2"
+    },
+    {
+      "path": "qa/cti/rollback-v76-workerd.test.mjs",
+      "sha256": "9d66c60f4f331b1098ea9a5965fe571670b7be8e0a230e1f970876fd7ec01453"
+    }
+  ],
+  "known_limits": [
+    "SHA binds exact bytes anchored by canonical archive, not source authenticity/truth or protection against simultaneous archive+stage rewrite.",
+    "Previously available v1 evidence is not retroactively cryptographic; four historical gaps remain unresolved.",
+    "Max 6 MiB staged payload/date, no total retention bound or cleanup policy.",
+    "Earlier replay dates remain cached up to 15 min; latest+end spot-check, not continuous all-history audit.",
+    "Preexisting lock deletion read-then-delete race not redesigned; archive and latest state CAS protect stale overwrite, no exactly-once claims.",
+    "Next natural scheduled closure under proof version 2 not yet observed; no forced collection. No real full production mobile matrix."
+  ]
+}

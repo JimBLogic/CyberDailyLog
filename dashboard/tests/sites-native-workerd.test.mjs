@@ -53,7 +53,12 @@ for (const scenario of ['healthy','slow-recovery','unavailable']) test(`native c
    if(shouldClose){
     assert.equal(long.source,'checkpoint');assert.equal(long.sampleCloses,1);assert.equal(long.receivedCloses,1);
     assert.equal(long.entry.cvss.value.score,9.8);assert.equal(long.entry.epss.value,.8);
-    assert.ok(before.includes('cyberdailylog/native/longitudinal-v1/daily/'+data.nativeDaily.date+'.json'));
+    assert.equal(data.nativeRuntime.longitudinalProjection,'received-v1');
+    assert.equal(data.nativeRuntime.longitudinalProofVersion,2);
+    const proof=data.nativeRuntime.longitudinalProof;
+    assert.ok([0,1,2].includes(proof.slot));
+    assert.equal(proof.batch.algorithm,'SHA-256');
+    assert.ok(before.includes('cyberdailylog/native/longitudinal-v2/stage/'+data.nativeDaily.date+'/'+proof.slot+'.json'));
    }
    const invalid=await mf.dispatchFetch('https://native.invalid/api/longitudinal?id=invalid');assert.equal(invalid.status,400);
    const after=(await bucket.list()).objects.map(x=>x.key).sort();assert.deepEqual(before,after);
@@ -68,15 +73,20 @@ for (const scenario of ['healthy','slow-recovery','unavailable']) test(`native c
    assert.equal(calls.length,expectedCalls,'archive reads must not recollect');
    if(shouldClose){
     // Reproduce pre-promotion crash storage shape using only disposable local R2.
-    // The full close fixture was genuine; remove only test sidecar and derived checkpoint generation.
+    // The full close fixture was genuine; remove only its bound stage and derived checkpoint.
     const p='cyberdailylog/native/longitudinal-v1/';
     const archiveKey='cyberdailylog/native/daily/'+data.nativeDaily.date+'.json';
     const published=await(await bucket.get(archiveKey)).text();
-    const sideKey=p+'daily/'+data.nativeDaily.date+'.json';
-    assert.ok(await bucket.get(sideKey));
+    const canonical=JSON.parse(published);
+    assert.equal(canonical.nativeRuntime.longitudinalProjection,'received-v1');
+    assert.equal(canonical.nativeRuntime.longitudinalProofVersion,2);
+    const descriptor=canonical.nativeRuntime.longitudinalProof;
+    assert.ok([0,1,2].includes(descriptor.slot));
+    const stageKey='cyberdailylog/native/longitudinal-v2/stage/'+data.nativeDaily.date+'/'+descriptor.slot+'.json';
+    assert.ok(await bucket.get(stageKey));
     const derived=(await bucket.list()).objects.map(x=>x.key).filter(k=>k===p+'checkpoint.json'||k.startsWith(p+'checkpoint/'));
     assert.ok(derived.includes(p+'checkpoint.json'));
-    await bucket.delete(sideKey);
+    await bucket.delete(stageKey);
     for(const k of derived)await bucket.delete(k);
     const snapshot=async()=>Object.fromEntries(await Promise.all((await bucket.list()).objects.map(x=>x.key).sort().map(async k=>[k,await(await bucket.get(k)).text()])));
     const unchanged=await snapshot(), beforeCalls=calls.length;
@@ -101,6 +111,7 @@ for (const scenario of ['healthy','slow-recovery','unavailable']) test(`native c
     const generatedAt=date+'T05:10:00.000Z',scheduledFor=date+'T05:00:00.000Z',deadlineAt=date+'T06:00:00.000Z';
     const id='synthetic-'+date;
     const evidence={...previousRaw.data,generatedAt,assessed:160,aboveThreshold:25,immediateAttentionCount:25,history:fakeRows,
+      nativeRuntime:{...previousRaw.data.nativeRuntime,longitudinalProjection:undefined,longitudinalProofVersion:undefined,longitudinalProof:undefined},
       distribution:previousRaw.data.distribution.map(row=>({...row,count:row.key==='CRITICAL'?135:row.key==='HIGH'?1:row.key==='UNKNOWN'?24:0})),
       nativeDaily:{...previousRaw.data.nativeDaily,date,scheduledFor,deadlineAt,status:'complete',coreComplete:true,publishedAt:generatedAt,publicationId:id,
        attempts:[{run_id:id,trigger:'http',started_at:scheduledFor,finished_at:generatedAt,outcome:'published',recovered_from:null,publication_id:id}]}};

@@ -1,5 +1,5 @@
 import { collectOfficialSources, type OfficialBackupResult } from "./official-backup";
-import {saveObservationBatch,updateLongitudinalCheckpoint} from "./native-longitudinal-store";
+import {stageObservationBatch,recoverStagedCheckpoint,invalidateLongitudinalReplay,isV2Archive} from "./native-longitudinal-store";
 import type {Batch} from "./native-longitudinal";
 import {collectSitesContext} from "./sites-context";
 import {madridDailyWindow,expiresAtDailyBoundary,coreSourcesComplete,dailyRecord,validArchiveDate,type NativeAttempt,type NativeDaily} from "./sites-daily";
@@ -19,7 +19,7 @@ const HISTORY_SOURCE = "canonical-archives-v2" as const;
 const LEGACY_HISTORY_SOURCE = "canonical-archives-v1" as const;
 
 type Stored = { data: DashboardData; expiresAt: number };
-type BucketObject = { etag: string; json<T>(): Promise<T> };
+type BucketObject = { etag: string; size?: number; text?(): Promise<string>; json<T>(): Promise<T> };
 // Storage keys are server-owned; archive reads accept only validated calendar days.
 export type ReportBucket = {
   get(key: string): Promise<BucketObject | null>;
@@ -99,14 +99,35 @@ async function collectNativeSources():Promise<OfficialBackupResult|null> {
  return {...official,sourceHealth:[...official.sourceHealth,...context.sourceHealth],analystBriefs:context.analystBriefs,communitySignals:context.communitySignals};
 }
 
+async function currentLease(bucket:ReportBucket,token:string,now:()=>number,date?:string):Promise<boolean>{
+  try{
+    const active=await bucket.get(LOCK_KEY),value=active?await active.json<{token:string;expiresAt:number}>():null;
+    const at=now();
+    return value?.token===token&&Number.isFinite(value.expiresAt)&&value.expiresAt>at&&
+      (date===undefined||madridDailyWindow(at).date===date);
+  }catch{return false;}
+}
+async function persistState(bucket:ReportBucket,data:DashboardData,previousObject:BucketObject|null){
+  const state:Stored={data,expiresAt:Date.parse(data.nextRefreshAt)};
+  const saved=await bucket.put(STATE_KEY,JSON.stringify(state),{onlyIf:previousObject?{etagMatches:previousObject.etag}:{etagDoesNotMatch:"*"}});
+  const readback=await bucket.get(STATE_KEY),stored=readback?await readback.json<Stored>():null;
+  if(!saved||JSON.stringify(stored)!==JSON.stringify(state))throw Error("State verification failed");
+}
 export async function refreshSitesData({bucket, collect = collectNativeSources, now = Date.now}: Dependencies): Promise<DashboardData> {
   let previous: Stored | null = null;
+  let previousObject:BucketObject|null=null;
+  let corruptState=false;
   let storage = !!bucket;
-  try {
-    const object = await bucket?.get(STATE_KEY);
-    const value: unknown = object ? await object.json() : null;
-    if (validStored(value)) previous = value;
-  } catch { storage = false; }
+  try {previousObject = await bucket?.get(STATE_KEY)??null;}catch{storage=false;}
+  if(previousObject){
+    // Successful retrieval establishes the revision for CAS. A malformed
+    // body is not proof of missing storage, but cannot supply rate/cooldown
+    // state: only an already-confirmed current v2 archive may repair it.
+    try{
+      const value:unknown=await previousObject.json();
+      if(validStored(value))previous=value;else corruptState=true;
+    }catch{corruptState=true;}
+  }
   if (previous && nvdRetryAt(previous.data.sourceHealth ?? []) > now()) return previous.data;
   if (previous && previous.data.nativeRuntime?.policyVersion===POLICY && previous.data.nativeRuntime.collectorVersion===COLLECTOR_VERSION && previous.expiresAt > now() &&
     (!madridDailyWindow(now()).due || Date.parse(previous.data.lastFetchAt)>=Date.parse(madridDailyWindow(now()).scheduledFor))) return previous.data;
@@ -137,6 +158,53 @@ export async function refreshSitesData({bucket, collect = collectNativeSources, 
     return data;
   }
   try {
+    const recoveryDate=madridDailyWindow(now()).date;
+    // A prior archive confirmation may have been interrupted after the
+    // immutable put. On an ordinary eligible refresh, reconcile only the
+    // exact archived stage before any provider query, never today's newly
+    // collected rows as a substitute for the earlier publication.
+    const recoveryArchive=await readDailyArchive(bucket,recoveryDate).catch(()=>null);
+    if(isV2Archive(recoveryArchive)){
+      // Core archive validation establishes a publication, not that every
+      // field is safe to reinstall as mutable dashboard state. Refuse an
+      // unusable current snapshot rather than loop on invalid state writes.
+      if(!validStored({data:recoveryArchive,expiresAt:Date.parse(recoveryArchive.nextRefreshAt)})){
+        const data=nativeDashboard(null,previous?.data??memory?.data??null,now(),false);
+        data.nativeRuntime!.lastError="El cierre archivado no permite recuperar un estado de Sites válido; recopilación detenida.";
+        return data;
+      }
+      if(!await currentLease(bucket,token,now,recoveryDate)){
+        const retained=previous?.data??nativeDashboard(null,null,now(),true);
+        return {...retained,nativeRuntime:{...retained.nativeRuntime!,lastAttemptOutcome:"busy"}};
+      }
+      const sameState=previous?.data.nativeDaily?.coreComplete===true&&
+        previous.data.nativeDaily.publicationId===recoveryArchive.nativeDaily?.publicationId&&previous.data.nativeRuntime?.storage==="persistent";
+      const repaired=!!recoveryArchive.nativeRuntime.longitudinalProof&&await recoverStagedCheckpoint(bucket,recoveryArchive,readDailyArchive);
+      if(!sameState||repaired){
+        // Preserve a newer verified live observation if only the derived
+        // checkpoint needed repair. Otherwise restore the canonical close.
+        const recovered={...(sameState?previous!.data:recoveryArchive)};
+        recovered.nextRefreshAt=new Date(Math.max(expiresAtDailyBoundary(now(),FULL_TTL),nvdRetryAt(recovered.sourceHealth))).toISOString();
+        if(!await currentLease(bucket,token,now,recoveryDate))return {...recovered,nativeRuntime:{...recovered.nativeRuntime!,lastAttemptOutcome:"busy"}};
+        try{await persistState(bucket,recovered,previousObject);}catch{
+          return {...recovered,pipelineStatus:"degraded",nativeRuntime:{...recovered.nativeRuntime!,storage:"unavailable",lastError:"No se pudo conservar el cierre recuperado en Sites."}};
+        }
+        return recovered;
+      }
+    }
+    // A corrupt state without an independently confirmed current v2 close
+    // cannot authorize upstream traffic: the prior retry policy is unknown.
+    if(corruptState){
+      const data=nativeDashboard(null,memory?.data??null,now(),false);
+      data.nativeRuntime!.lastError="Estado de Sites ilegible; recopilación detenida hasta recuperar un cierre verificado.";
+      return data;
+    }
+    // Recovery/archive reads may stall. Revalidate the lease and day just
+    // before contacting providers; a stale recovery attempt cannot collect.
+    if(!await currentLease(bucket,token,now,recoveryDate)){
+      const retained=previous?.data??nativeDashboard(null,null,now(),true);
+      return {...retained,nativeRuntime:{...retained.nativeRuntime!,lastAttemptOutcome:"busy"}};
+    }
     let result: OfficialBackupResult | null = null;
     try { result = await collect(); } catch { /* retain original data timestamps */ }
     const data = nativeDashboard(result, previous?.data ?? null, now(), true);
@@ -148,8 +216,8 @@ export async function refreshSitesData({bucket, collect = collectNativeSources, 
       data.nativeRuntime!.lastError = "La consulta terminó, pero no se pudo verificar el bloqueo de almacenamiento. El informe no se ha persistido.";
       return data;
     }
-    const activeLock = active ? await active.json<{token:string}>() : null;
-    if (activeLock?.token !== token) {
+    const activeLock = active ? await active.json<{token:string;expiresAt:number}>().catch(()=>null) : null;
+    if (activeLock?.token !== token || !(activeLock.expiresAt>now())) {
       const retained=previous?.data??nativeDashboard(null,null,now(),true);
       return {...retained,nativeRuntime:{...retained.nativeRuntime!,lastAttemptOutcome:'busy'}};
     }
@@ -170,8 +238,8 @@ export async function refreshSitesData({bucket, collect = collectNativeSources, 
     // Legacy index reconciliation may take additional storage calls. Recheck the
     // lease before staging or writing any publication, not just before scanning.
     const fence=await bucket.get(LOCK_KEY).catch(()=>{storage=false;return null;});
-    const fenceLock=fence?await fence.json<{token:string}>().catch(()=>null):null;
-    if(!storage||fenceLock?.token!==token) {
+    const fenceLock=fence?await fence.json<{token:string;expiresAt:number}>().catch(()=>null):null;
+    if(!storage||fenceLock?.token!==token||!(fenceLock.expiresAt>now())) {
       const retained=previous?.data??nativeDashboard(null,null,now(),storage);
       return {...retained,pipelineStatus:storage?retained.pipelineStatus:'degraded',nativeRuntime:{...retained.nativeRuntime!,lastAttemptOutcome:'busy',
         ...(!storage?{storage:'unavailable' as const,lastError:'No se pudo verificar el bloqueo después de leer el histórico. Cierre no confirmado.'}:{})}};
@@ -181,54 +249,78 @@ export async function refreshSitesData({bucket, collect = collectNativeSources, 
     if(window.due && startedAt<window.scheduledFor) data.nextRefreshAt=new Date(Math.max(now(),nvdRetryAt(data.sourceHealth))).toISOString();
     let verifiedNewArchive=false;
     if(data.nativeDaily.coreComplete && !archived?.nativeDaily?.coreComplete) {
-      if(result?.observations) data.nativeRuntime!.longitudinalProjection="received-v1";
+      // Every new native close expects full evidence; an omitted observation
+      // batch is explicitly incomplete, not a legacy sample-only publication.
+      data.nativeRuntime!.longitudinalProjection="received-v1";
+      data.nativeRuntime!.longitudinalProofVersion=2;
+      if(result?.observations!==undefined&&data.nativeDaily.publicationId){
+        const batch:Batch={schema:1,date:window.date,publicationId:data.nativeDaily.publicationId,generatedAt:data.generatedAt,
+          scope:"received",rows:result.observations,sample:data.vulnerabilities.map(v=>v.id)};
+        const proof=await stageObservationBatch(bucket,data,batch);
+        if(proof)data.nativeRuntime!.longitudinalProof=proof;
+      }
       // Include today's point in the new immutable snapshot only while staging a real publication.
       const point = archivePoint(data, window.date);
       if (point) data.history = mergeHistory(indexed.points, point, window.date);
+      // The extra immutable staging work may outlive the lease or cross
+      // Madrid midnight. A stale collector cannot confirm its orphan.
+      if(!await currentLease(bucket,token,now,window.date)){
+        const retained=previous?.data??nativeDashboard(null,null,now(),true);
+        return {...retained,nativeRuntime:{...retained.nativeRuntime!,lastAttemptOutcome:"busy"}};
+      }
       try {
         const saved=await bucket.put(archiveKey,JSON.stringify(data),{onlyIf:archivedObject?{etagMatches:archivedObject.etag}:{etagDoesNotMatch:'*'}});
         const confirmed=await bucket.get(archiveKey);
         const publication=confirmed?await confirmed.json<DashboardData>():null;
+        if(!saved&&isValidDailyArchive(publication,window.date)&&publication.nativeDaily?.publicationId!==data.nativeDaily.publicationId){
+          // Another immutable publication won. Its proof alone is authoritative;
+          // never write this losing attempt to latest state or derived history.
+          return {...publication,nativeRuntime:{...publication.nativeRuntime!,lastAttemptOutcome:"busy"}};
+        }
         if(!saved||JSON.stringify(publication)!==JSON.stringify(data))throw Error('Archive verification failed');
         verifiedNewArchive=true;
         legacyHistoryCache.delete(bucket);
+        // Clear only the local replay memo; other isolates recheck end-day
+        // evidence before returning a cached projection.
+        invalidateLongitudinalReplay(bucket);
       }catch {
         data.nativeRuntime!.storage='unavailable';
         data.nativeRuntime!.lastError='No se pudo confirmar el archivo diario. No se acredita un cierre persistido.';
         data.nativeDaily.coreComplete=false;data.nativeDaily.status='partial';data.nativeDaily.publishedAt=null;data.nativeDaily.publicationId=null;
+        delete data.nativeRuntime!.longitudinalProjection;delete data.nativeRuntime!.longitudinalProofVersion;delete data.nativeRuntime!.longitudinalProof;
         // Never expose a staged observation as an archived publication after a failed write/readback.
         applyHistory(data, indexed, window.date);
         attempt.outcome='failed';attempt.publication_id=null;
       }
     }
     if(data.nativeRuntime?.storage==='unavailable') {data.pipelineStatus='degraded';data.nextRefreshAt=new Date(now()+RETRY_TTL).toISOString();data.refreshIntervalMinutes=1;}
-    const state: Stored = {data, expiresAt:Date.parse(data.nextRefreshAt)};
-    try {
-      await bucket.put(STATE_KEY, JSON.stringify(state));
-      const readback=await bucket.get(STATE_KEY);
-      const stored=readback?await readback.json<Stored>():null;
-      if(JSON.stringify(stored)!==JSON.stringify(state))throw Error('State verification failed');
+    // State is CAS-bound to the initially observed revision as a second
+    // fence; a lost lease or competing writer cannot overwrite its successor.
+    if(!await currentLease(bucket,token,now,window.date)){
+      const retained=previous?.data??nativeDashboard(null,null,now(),true);
+      return {...retained,nativeRuntime:{...retained.nativeRuntime!,lastAttemptOutcome:"busy"}};
     }
+    try {await persistState(bucket,data,previousObject);}
     catch {
       data.nativeRuntime!.storage = "unavailable";
       data.pipelineStatus = "degraded";
       data.nativeRuntime!.lastError = "La consulta terminó, pero no se pudo conservar en Sites.";
     }
-    // Optional longitudinal evidence cannot block or change a verified core close.
-    // Only the canonical new publication has authority to bind its full batch.
-    if(verifiedNewArchive&&result?.observations&&data.nativeDaily?.publicationId){
-      const batch:Batch={schema:1,date:window.date,publicationId:data.nativeDaily.publicationId,generatedAt:data.generatedAt,
-        scope:"received",rows:result.observations,sample:data.vulnerabilities.map(v=>v.id)};
-      if(await saveObservationBatch(bucket,data,batch)){
-        await updateLongitudinalCheckpoint(bucket,window.date,readDailyArchive);
-      }
+    // Optional longitudinal evidence cannot block a verified core close.
+    // Re-read the canonical reference; no newly collected rows can be copied
+    // into an earlier archive, including after an ambiguous acknowledgement.
+    if(verifiedNewArchive&&isV2Archive(data)&&data.nativeRuntime.longitudinalProof&&
+       await currentLease(bucket,token,now,window.date)){
+      await recoverStagedCheckpoint(bucket,data,readDailyArchive);
     }
     return data;
   } finally {
     if (locked) {
       const active = await bucket.get(LOCK_KEY).catch(() => null);
-      const value = active ? await active.json<{token:string}>().catch(() => null) : null;
-      if (value?.token === token) await bucket.delete(LOCK_KEY).catch(() => {});
+      const value = active ? await active.json<{token:string;expiresAt:number}>().catch(() => null) : null;
+      // Never delete an expired lock. R2 delete itself has no conditional
+      // lease operation; a later writer still relies on the archive/state CAS.
+      if (value?.token === token && value.expiresAt>now()) await bucket.delete(LOCK_KEY).catch(() => {});
     }
   }
 }

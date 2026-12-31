@@ -1,4 +1,5 @@
 import {applyBatch,emptyLedger,encodeLedger,sampleBatch,validateBatch,validCve,observationFromSample,type Batch,type Ledger} from "./native-longitudinal";
+import {canonicalBatchText,createBatchProof,isBatchProof,parseCanonicalBatchText,verifyBatchProof,type BatchProof} from "./native-batch-proof";
 import {madridDailyWindow,validArchiveDate} from "./sites-daily";
 import type {ReportBucket} from "./sites-data";
 import type {DashboardData} from "./types";
@@ -12,8 +13,12 @@ export function shardFor(id:string){let hash=2166136261;for(let i=0;i<id.length;
 const TTL=15*60_000;
 type Reader=(bucket:ReportBucket,date:string)=>Promise<DashboardData|null>;
 const cache=new WeakMap<ReportBucket,{end:string;expires:number;promise:Promise<Projection>}>();
-type Projection={ledger:Ledger;complete:boolean;source:"checkpoint"|"archive-replay";missing:number;invalidSidecars:number;missingExpectedSidecars:number;continuityGaps:number};
-type LoadedDay={batch:Batch|null;invalid:boolean;missingExpected:boolean;error:boolean};
+type ReplayWitness={date:string;identity:string};
+type Projection={ledger:Ledger;complete:boolean;source:"checkpoint"|"archive-replay";missing:number;invalidSidecars:number;missingExpectedSidecars:number;continuityGaps:number;endWitness?:string;latestV2?:ReplayWitness};
+type LoadedDay={batch:Batch|null;invalid:boolean;missingExpected:boolean;error:boolean;v2?:ReplayWitness};
+function evidenceWitness(row:LoadedDay){
+ return JSON.stringify([row.batch?.date??null,row.batch?.publicationId??null,row.batch?.scope??null,row.invalid,row.missingExpected,row.error,row.v2?.identity??null]);
+}
 function dates(end:string){const t=Date.parse(end+"T12:00:00Z");return Array.from({length:DAYS},(_,i)=>new Date(t-(DAYS-1-i)*86400000).toISOString().slice(0,10));}
 function key(date:string){if(!validArchiveDate(date))throw Error("Invalid date");return PREFIX+"daily/"+date+".json";}
 function matches(b:Batch,a:DashboardData){
@@ -36,7 +41,8 @@ function matches(b:Batch,a:DashboardData){
 /** Only call after a successful immutable core archive readback. A failed
  * sidecar cannot turn an already-confirmed core publication into a failure. */
 export async function saveObservationBatch(bucket:ReportBucket,a:DashboardData,b:Batch):Promise<boolean>{
- if(!validateBatch(b)||b.scope!=="received"||a.nativeRuntime?.longitudinalProjection!=="received-v1"||!matches(b,a))return false;
+ if(!validateBatch(b)||b.scope!=="received"||a.nativeRuntime?.longitudinalProjection!=="received-v1"||
+  a.nativeRuntime.longitudinalProofVersion!==undefined||a.nativeRuntime.longitudinalProof!==undefined||!matches(b,a))return false;
  const json=JSON.stringify(b);if(new TextEncoder().encode(json).length>2*1024*1024)return false;
  try{
   const k=key(b.date);const old=await bucket.get(k);
@@ -45,6 +51,69 @@ export async function saveObservationBatch(bucket:ReportBucket,a:DashboardData,b
   if(ok)cache.delete(bucket); // exact newly available evidence invalidates only the derived replay
   return ok;
  }catch{return false;}
+}
+// Fixed immutable slots keep orphan storage bounded even if every attempted
+// close crashes before archive confirmation. Only the canonical archive's
+// exact publication identity and proof select an authoritative slot.
+const STAGE_PREFIX="cyberdailylog/native/longitudinal-v2/stage/";
+/** Keep the old expected-evidence lane on all new closes so a rollback to
+ * v76 cannot mistake an unknown marker for complete sample-only history. */
+export function isV2Archive(a:DashboardData|null):a is DashboardData&{nativeRuntime:NonNullable<DashboardData["nativeRuntime"]>&{longitudinalProofVersion:2}}{
+ return a?.nativeRuntime?.longitudinalProjection==="received-v1"&&a.nativeRuntime.longitudinalProofVersion===2;
+}
+type StageSlot=0|1|2;
+export type StagedObservationProof={slot:StageSlot;batch:BatchProof};
+function stageKey(date:string,slot:StageSlot){
+ if(!validArchiveDate(date))throw Error("Invalid stage date");return STAGE_PREFIX+date+"/"+slot+".json";
+}
+function isStageProof(value:unknown):value is StagedObservationProof{
+ if(!value||typeof value!=="object"||Array.isArray(value))return false;
+ const p=value as StagedObservationProof;
+ return Object.keys(p).length===2&&Object.hasOwn(p,"slot")&&Object.hasOwn(p,"batch")&&
+  !Object.is(p.slot,-0)&&(p.slot===0||p.slot===1||p.slot===2)&&isBatchProof(p.batch);
+}
+/** Write before any immutable archive create. An ambiguous attempt reserves
+ * exactly that slot: do not blindly consume another. The archive may still
+ * reference the intended commitment, but readback must subsequently prove
+ * exact canonical bytes; a missing/invalid stage never certifies coverage. */
+export async function stageObservationBatch(bucket:ReportBucket,a:DashboardData,b:Batch):Promise<StagedObservationProof|undefined>{
+ try{
+  if(!isV2Archive(a)||!validateBatch(b)||b.scope!=="received"||!matches(b,a))return undefined;
+  const text=canonicalBatchText(b),batch=await createBatchProof(b);
+  for(const slot of [0,1,2] as const){
+   const k=stageKey(b.date,slot),proof={slot,batch};
+   const existing=await bucket.get(k);
+   if(existing){
+    if(existing.text&&(existing.size===undefined||existing.size===batch.byteLength)&&await existing.text()===text)return proof;
+    continue;
+   }
+   let saved:unknown|null;
+   try{saved=await bucket.put(k,text,{onlyIf:{etagDoesNotMatch:"*"}});}catch{return proof;}
+   // A definitely rejected conditional create is the only safe reason to
+   // choose another slot. A negative/ambiguous read is not a retry signal.
+   try{
+    const read=await bucket.get(k);
+    if(!read||!read.text)return proof;
+    if((read.size===undefined||read.size===batch.byteLength)&&await read.text()===text)return proof;
+    if(saved===null)continue;
+   }catch{return proof;}
+   return proof;
+  }
+ }catch{/* No safe slot/proof; core close remains independent. */}
+ return undefined;
+}
+async function readStagedObservation(bucket:ReportBucket,a:DashboardData):Promise<{batch:Batch|null;invalid:boolean;missing:boolean}>{
+ const proof=a.nativeRuntime?.longitudinalProof;
+ if(proof===undefined)return {batch:null,invalid:false,missing:true};
+ if(!isStageProof(proof)||!a.nativeDaily?.date)return {batch:null,invalid:true,missing:false};
+ try{
+  const obj=await bucket.get(stageKey(a.nativeDaily.date,proof.slot));
+  if(!obj)return {batch:null,invalid:false,missing:true};
+  if(!obj.text||(obj.size!==undefined&&obj.size!==proof.batch.byteLength))return {batch:null,invalid:true,missing:false};
+  const batch=parseCanonicalBatchText(await obj.text());
+  if(matches(batch,a)&&await verifyBatchProof(batch,proof.batch))return {batch,invalid:false,missing:false};
+ }catch{/* Unreadable/invalid expected evidence fails closed. */}
+ return {batch:null,invalid:true,missing:false};
 }
 function validLedger(x:unknown):x is Ledger{
  if(!x||typeof x!=="object")return false;
@@ -69,10 +138,21 @@ async function loadDay(bucket:ReportBucket,date:string,read:Reader,knownArchive?
  try{
   const a=knownArchive??await read(bucket,date);
   if(!a){const raw=await bucket.get("cyberdailylog/native/daily/"+date+".json");return {batch:null,invalid:false,missingExpected:false,error:!!raw};}
-  const fallback=sampleBatch(a);if(!fallback)return {batch:null,invalid:false,missingExpected:false,error:true};
-  // Pre-v66 archives cannot have a full-received sidecar. A received-v1
-  // archive explicitly expects one: sample fallback cannot certify it.
-  if(a.nativeRuntime?.longitudinalProjection!=="received-v1")return {batch:fallback,invalid:false,missingExpected:false,error:false};
+  const marker=a.nativeRuntime?.longitudinalProjection,version=a.nativeRuntime?.longitudinalProofVersion,ref=a.nativeRuntime?.longitudinalProof;
+  const declared=version!==undefined||ref!==undefined||marker!==undefined&&marker!=="received-v1";
+  const invalidV2=declared?{date,identity:JSON.stringify([a.nativeDaily?.publicationId??null,marker??null,version??null,ref??null,"invalid"])}:undefined;
+  const fallback=sampleBatch(a);if(!fallback)return {batch:null,invalid:false,missingExpected:false,error:true,v2:invalidV2};
+  // New archives select the exact committed stage directly, not the legacy
+  // date-only sidecar. Read-only callers never promote, repair or substitute it.
+  if(isV2Archive(a)){
+   const staged=await readStagedObservation(bucket,a);
+   const identity=JSON.stringify([a.nativeDaily?.publicationId??null,version,ref??null,staged.batch!==null,staged.invalid,staged.missing]);
+   return {batch:staged.batch??fallback,invalid:staged.invalid,missingExpected:staged.missing,error:false,v2:{date,identity}};
+  }
+  // Only marker v1 with neither version nor proof is legacy: unknown or
+  // mismatched declarations cannot fall back to a sample or old sidecar.
+  if(declared)return {batch:fallback,invalid:true,missingExpected:false,error:false,v2:invalidV2};
+  if(marker!=="received-v1")return {batch:fallback,invalid:false,missingExpected:false,error:false};
   try{
    const obj=await bucket.get(key(date));
    if(!obj)return {batch:fallback,invalid:false,missingExpected:true,error:false};
@@ -98,14 +178,17 @@ async function project(bucket:ReportBucket,end:string,read:Reader,initial?:Ledge
  if(start&&start>end)throw Error("Checkpoint later than requested end");
  const needed=available.filter(d=>!start||d>start);
  let missing=0,invalidSidecars=0,missingExpectedSidecars=0,complete=true,continuityGaps=0,gap=0,started=!!start;
+ let endWitness:string|undefined,latestV2:ReplayWitness|undefined;
  for await(const row of loadDays(bucket,needed,read)){
+  endWitness=evidenceWitness(row); // generator is strictly chronological
+  if(row.v2)latestV2=row.v2;
   if(row.error||row.invalid||row.missingExpected)complete=false;
   if(row.invalid)invalidSidecars++;
   if(row.missingExpected)missingExpectedSidecars++;
   if(row.batch){if(started)continuityGaps+=gap;gap=0;started=true;applyBatch(ledger,row.batch);}
   else{missing++;if(started)gap++;}
  }
- return {ledger,complete:complete&&!!ledger.lastDate&&continuityGaps===0,source:initial?"checkpoint":"archive-replay",missing,invalidSidecars,missingExpectedSidecars,continuityGaps};
+ return {ledger,complete:complete&&!!ledger.lastDate&&continuityGaps===0,source:initial?"checkpoint":"archive-replay",missing,invalidSidecars,missingExpectedSidecars,continuityGaps,endWitness,latestV2};
 }
 type Summary=Pick<Ledger,"firstDate"|"lastDate"|"lastPublicationId"|"sampleCloses"|"receivedCloses"|"observedCount"|"changes"|"sampleExits"|"sampleReturns">;
 type Continuity="verified-contiguous-v1"|"unresolved-legacy-v1";
@@ -242,6 +325,19 @@ export async function updateLongitudinalCheckpoint(bucket:ReportBucket,end:strin
   return true;
  }catch{return false;}
 }
+/** Repair only a genuinely committed current v2 stage through the ordinary
+ * updater. No provider collection and no canonical/archive writes. A current
+ * checkpoint is not repeatedly rewritten; invalid/unknown manifests are left
+ * untouched. */
+export async function recoverStagedCheckpoint(bucket:ReportBucket,a:DashboardData,read:Reader):Promise<boolean>{
+ if(!isV2Archive(a)||!a.nativeDaily?.publicationId)return false;
+ try{
+  const end=a.nativeDaily.date,{manifest}=await checkpoint(bucket,read);
+  if(manifest&&manifest.summary.lastDate!>=end)return false;
+  if(!(await readStagedObservation(bucket,a)).batch)return false;
+  return await updateLongitudinalCheckpoint(bucket,end,read);
+ }catch{return false;}
+}
 function historicalDate(id:string){
  const year=id.slice(4,8),suffix=id.slice(9);
  for(const [date,basis,y,ids] of seed.groups){
@@ -250,15 +346,35 @@ function historicalDate(id:string){
  }
  return null;
 }
+/** Invalidate only the derived replay after genuine canonical publication.
+ * No archive or staged data is written by public reads. */
+export function invalidateLongitudinalReplay(bucket:ReportBucket){cache.delete(bucket);}
 async function readProjection(bucket:ReportBucket,end:string,read:Reader,now:number){
  const existing=cache.get(bucket);
- if(existing?.end===end&&existing.expires>now)return existing.promise;
+ if(existing?.end===end&&existing.expires>now){
+  const retained=await existing.promise;
+  // Recheck the requested end to catch a newly available/missing close and
+  // the latest committed v2 witness for actual SHA/availability changes.
+  // Earlier rows remain the bounded 15-minute replay, not an eternal audit.
+  const latest=await loadDay(bucket,end,read);
+  let same=evidenceWitness(latest)===retained.endWitness;
+  if(same&&retained.latestV2&&retained.latestV2.date!==end){
+   const proof=await loadDay(bucket,retained.latestV2.date,read);
+   same=proof.v2?.identity===retained.latestV2.identity;
+  }
+  if(same)return retained;
+  const replacement=cache.get(bucket);
+  if(replacement===existing)cache.delete(bucket);
+  else if(replacement?.end===end&&replacement.expires>now)return replacement.promise;
+ }
  const promise=project(bucket,end,read);
- cache.set(bucket,{end,expires:now+TTL,promise});
- try{return await promise;}catch(e){cache.delete(bucket);throw e;}
+ const entry={end,expires:now+TTL,promise};
+ cache.set(bucket,entry);
+ try{return await promise;}catch(e){if(cache.get(bucket)===entry)cache.delete(bucket);throw e;}
 }
-/** Explicit read-only endpoint. At most one bounded historical projection
- * per runtime/15 minutes. Returns one CVE, never the entire ledger. */
+/** Explicit read-only endpoint. Normally reuses a bounded 15-minute replay,
+ * rebuilding when end-day/latest v2 evidence changes. This is not a continuous
+ * whole-history audit. Returns one CVE, never the entire ledger. */
 export async function readLongitudinal(bucket:ReportBucket,read:Reader,id:string|null,now=Date.now()){
  if(id!==null&&!validCve(id))throw Error("Invalid CVE");
  const end=madridDailyWindow(now).date;
