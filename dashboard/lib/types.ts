@@ -130,8 +130,12 @@ export type DashboardData = {
   nativeRuntime?: {
     policyVersion?: "sites-daily-v2" | "sites-daily-v3";
     collectorVersion?: "sites-collector-3" | "sites-collector-4" | "sites-collector-5";
-    /** Eligibility marker for a separately verified sidecar; not evidence of its existence. */
+    /** Backward-compatible expected-evidence lane; not proof of availability. */
     longitudinalProjection?: "received-v1";
+    /** New proof contract; older readers still require the v1 evidence lane. */
+    longitudinalProofVersion?: 2;
+    /** Exact full-batch commitment anchored in the immutable v2 daily archive. */
+    longitudinalProof?: { slot: 0 | 1 | 2; batch: import("./native-batch-proof").BatchProof };
     storage: "persistent" | "unavailable";
     lastAttemptAt: string;
     lastAttemptOutcome: "collected" | "partial" | "failed" | "busy" | "not-attempted";

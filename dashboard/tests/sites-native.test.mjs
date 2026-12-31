@@ -6,7 +6,7 @@ import ts from 'typescript';
 import {webcrypto} from 'node:crypto';
 const dailyContext={exports:{},Intl,Date};
 vm.runInNewContext(ts.transpileModule(readFileSync(new URL('../lib/sites-daily.ts',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText,dailyContext);
-const context={exports:{},require:path=>path==='./sites-daily'?dailyContext.exports:({collectOfficialSources:()=>{throw Error('inject collector')}}),Intl,Date,crypto:webcrypto};
+const context={exports:{},require:path=>path==='./sites-daily'?dailyContext.exports:path==='./native-longitudinal-store'?{invalidateLongitudinalReplay:()=>{},isV2Archive:a=>a?.nativeRuntime?.longitudinalProjection==='received-v1'&&a.nativeRuntime.longitudinalProofVersion===2}:({collectOfficialSources:()=>{throw Error('inject collector')}}),Intl,Date,crypto:webcrypto};
 vm.runInNewContext(ts.transpileModule(readFileSync(new URL('../lib/sites-data.ts',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText,context);
 const {refreshSitesData:refresh,nativeDashboard:normalize,applySitesScope:scope}=context.exports;
 const now=Date.parse('2026-11-06T04:00:00Z');
@@ -101,7 +101,13 @@ test('a silently lost latest-state write is not reported as persistent success',
 test('a readable complete archive reconciles a crash before the latest-state write',async()=>{
  const b=bucket(),put=b.put;let lose=true;b.put=async(k,v,o)=>k.endsWith('state-v1.json')&&lose?null:put(k,v,o);
  const first=await refresh({bucket:b,collect:async()=>result,now:()=>now});const id=first.nativeDaily.publicationId;assert.ok(id);assert.equal(first.nativeRuntime.storage,'unavailable');
- lose=false;const second=await refresh({bucket:b,collect:async()=>result,now:()=>now+90000});assert.equal(second.nativeDaily.publicationId,id);assert.equal(second.nativeDaily.attempts.at(-1).outcome,'observed');
+ const key='cyberdailylog/native/daily/2026-11-06.json',original=b.objects.get(key).value;let retryCollections=0;
+ // This fixture has no full observations. Core archive recovery remains
+ // independent, with explicit missing-v2 evidence, not a new provider read.
+ assert.equal(first.nativeRuntime.longitudinalProjection,'received-v1');assert.equal(first.nativeRuntime.longitudinalProofVersion,2);assert.equal(first.nativeRuntime.longitudinalProof,undefined);
+ lose=false;const second=await refresh({bucket:b,collect:async()=>{retryCollections++;return result;},now:()=>now+90000});
+ assert.equal(second.nativeDaily.publicationId,id);assert.equal(second.nativeDaily.attempts.at(-1).outcome,'published');
+ assert.equal(retryCollections,0);assert.equal(b.objects.get(key).value,original);assert.equal(second.nativeRuntime.storage,'persistent');
 });
 test('an unreadable archive fails closed without turning a valid source response into an HTTP exception',async()=>{
  const b=bucket(),get=b.get;b.get=async k=>{if(k.includes('/daily/'))throw Error('storage failure');return get(k)};

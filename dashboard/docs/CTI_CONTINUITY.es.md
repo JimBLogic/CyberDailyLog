@@ -1,5 +1,7 @@
 # Continuidad CTI: dos pruebas independientes
 
+**Propuesta R6 de integridad del contenido:** [qué acredita el compromiso criptográfico](CTI_CONTENT_PROOF.es.md), incluidos el límite de la evidencia anterior y la verificación del lote exacto. El resto de este documento describe el contrato de continuidad de R5.
+
 [English](CTI_CONTINUITY.md)
 
 Esta nota describe la corrección de continuidad candidata R5. No certifica un despliegue, un número de pruebas superadas, una nueva recogida ni una reparación histórica.

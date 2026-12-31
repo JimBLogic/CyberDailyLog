@@ -1,5 +1,7 @@
 # CTI continuity: two independent proofs
 
+**R6 content-integrity proposal:** [what the cryptographic commitment proves](CTI_CONTENT_PROOF.md), including the older evidence boundary and exact-batch verification. This document otherwise describes the R5 continuity contract.
+
 [Español](CTI_CONTINUITY.es.md)
 
 This note documents the proposed R5 continuity correction. It does not certify a deployed release, a test count, a new collection, or a historical repair.
