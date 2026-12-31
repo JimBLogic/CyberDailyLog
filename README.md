@@ -78,6 +78,7 @@ Use the KEV queue to check known exploitation, then review critical CVSS outside
 
 - [Public health and today's verified closure](https://cyberdailylog.jimblogic.chatgpt.site/api/health)
 - [Read-only longitudinal CVE lookup](https://cyberdailylog.jimblogic.chatgpt.site/api/longitudinal) · [evidence contract](dashboard/docs/NATIVE_LONGITUDINAL.md) · [CTI continuity and verification gaps](dashboard/docs/CTI_CONTINUITY.md) · [Content commitment and integrity](dashboard/docs/CTI_CONTENT_PROOF.md)
+- [Semantic and mobile-first release gate](dashboard/docs/SEMANTIC_RELEASE_GATE.md)
 - [Read-only dashboard data](https://cyberdailylog.jimblogic.chatgpt.site/api/dashboard)
 - [28-day archive timing verification](https://cyberdailylog.jimblogic.chatgpt.site/api/reliability)
 - [Source mirror and native operating contract](dashboard/README.md)

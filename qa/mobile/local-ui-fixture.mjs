@@ -6,6 +6,7 @@ import { createRequire } from 'node:module';
 import { createServer } from 'node:http';
 import vm from 'node:vm';
 import { webcrypto } from 'node:crypto';
+import { makeScoreRows } from './score-fixture-rows.mjs';
 
 const checkout = resolve(process.argv[2] ?? resolve(import.meta.dirname, '../../dashboard'));
 const require = createRequire(resolve(checkout,'package.json'));
@@ -25,7 +26,7 @@ const syntheticRow={id:'CVE-2099-90001',title:'Isolated QA fixture',summary:'No 
 function edition(window, previous=false) {
  const when=window.scheduledFor, now=Date.parse(when);
  const data=native.exports.nativeDashboard({generatedAt:when,coverageStart:new Date(now-48*3600000).toISOString(),coverageEnd:when,
- vulnerabilities:[{...syntheticRow,publishedAt:when,...(previous?{priorityScore:7,epssScore:0.1}:{})}],
+ vulnerabilities:(process.env.CDL_QA_SCORE_FIXTURE==='1'?makeScoreRows(syntheticRow):[syntheticRow]).map(row=>({...row,publishedAt:when,...(previous?{priorityScore:Math.max(0,row.priorityScore-1),epssScore:0.1}:{})})),
  sourceHealth:['official_cisa_backup','official_nvd_backup','official_epss_backup','rss_sans_isc','hacker_news'].map((source,i)=>({source,label:source,status:'healthy',required:i<2,durationMs:1,itemsReceived:0,itemsAccepted:0,itemsRejected:0,finishedAt:when,error:null}))},null,now,true);
  data.nativeDaily=daily.exports.dailyRecord(null,{run_id:previous?'synthetic-prior':'synthetic-run',trigger:'http',started_at:when,finished_at:when,outcome:'partial',recovered_from:null,publication_id:null},true,now);
  return data;
@@ -81,7 +82,11 @@ const server=createServer(async(request,response)=>{
   }}catch(error){if(error.code!=='ENOENT')throw error;}
  }
  // Never forward unknown app routes.
- if(!['/','/privacidad','/privacy','/api/dashboard','/api/health','/api/reliability','/api/longitudinal','/api/export'].includes(url.pathname)){
+ // The compiled app's own RSC representation is read-only too. In newer
+ // Chromium a same-origin history transition can request this exact route.
+ // Do not turn a harness-level 404 into a client retry loop.
+ const readOnlyRsc=['/.rsc','/privacidad.rsc','/privacy.rsc'].includes(url.pathname) && url.searchParams.has('_rsc');
+ if(!readOnlyRsc&&!['/','/privacidad','/privacy','/api/dashboard','/api/health','/api/reliability','/api/longitudinal','/api/export'].includes(url.pathname)){
    response.writeHead(404).end('Offline fixture: unknown path');return;
  }
  const headers=new Headers();

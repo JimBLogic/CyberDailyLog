@@ -32,6 +32,9 @@ jobs:
         run: mypy src
       - name: Pytest with coverage
         run: pytest
+      - name: Independent native score semantics (synthetic only)
+        working-directory: qa
+        run: python -m unittest -v test_verify_score_semantics.py test_verify_cvss31.py
       - name: Offline fixture report
         run: python -m cyberdailylog run --offline-fixtures --output-dir tmp/reports
       - name: Generate fixture portfolio feed

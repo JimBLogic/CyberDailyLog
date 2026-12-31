@@ -22,8 +22,8 @@ const render = (language, sampleSize, counts, generatedAt = "2026-12-28T04:02:00
   renderToStaticMarkup(createElement(NativeMethodology, { language, data: {
     repositoryUrl: "https://github.com/JimBLogic/CyberDailyLog",
     generatedAt,
-    vulnerabilities: Array.from({length: sampleSize}, () => ({})),
-    scoreBands: counts.map((count, i) => ({label: String(i), count}))
+    vulnerabilities: Array.from({length: sampleSize}, (_,i) => ({priorityScore: i < 3 ? 1 : 3})),
+    scoreBands: [[0,2.4],[2.5,4.9],[5,7.4],[7.5,8.9],[9,10]].map(([from,to],i) => ({from,to,label:`${from}–${to}`,count:counts[i]??0}))
   }}));
 
 test("native priority bounds in both languages agree with the collector's actual formula", () => {
@@ -44,12 +44,12 @@ test("native priority bounds in both languages agree with the collector's actual
 
 test("native score bands use the whole sample as denominator and preserve real zero counts", () => {
   const html = render("es", 4, [3, 1, 0]);
-  assert.deepEqual([...html.matchAll(/width:([\d.]+)%/g)].map(match => Number(match[1])), [75, 25, 0]);
+  assert.deepEqual([...html.matchAll(/width:([\d.]+)%/g)].map(match => Number(match[1])), [75, 25, 0, 0, 0]);
 });
 
 test("missing, empty and inconsistent samples never produce misleading bars", () => {
   for (const language of ["es", "en"]) {
-    for (const html of [render(language, 0, [0], ""), render(language, 4, [3, 0]), render(language, 4, [5, -1])]) {
+    for (const html of [render(language, 0, [0], ""), render(language, 4, [3, 0]), render(language, 4, [5, -1]), render(language, 4, [1, 3])]) {
       assert.match(html, language === "es" ? /Distribución no disponible/ : /Distribution unavailable/);
       assert.doesNotMatch(html, /score-band-track/);
     }

@@ -78,6 +78,7 @@ Consulta primero las vulnerabilidades con explotación conocida en KEV y contrá
 
 ## Qué puedes comprobar en directo
 
+- [Puerta de publicación semántica y mobile-first](dashboard/docs/SEMANTIC_RELEASE_GATE.es.md)
 - [Datos del panel](https://cyberdailylog.jimblogic.chatgpt.site/api/dashboard)
 - [Consulta longitudinal de solo lectura](https://cyberdailylog.jimblogic.chatgpt.site/api/longitudinal) · [Continuidad CTI y huecos de verificación](dashboard/docs/CTI_CONTINUITY.es.md) · [Compromiso de contenido e integridad](dashboard/docs/CTI_CONTENT_PROOF.es.md)
 - [Fiabilidad de los archivos](https://cyberdailylog.jimblogic.chatgpt.site/api/reliability)

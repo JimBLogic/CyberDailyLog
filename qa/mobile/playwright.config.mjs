@@ -1,6 +1,6 @@
 import { defineConfig } from '@playwright/test';
 export default defineConfig({
-  testDir: './tests', testIgnore: ['**/simple-first.spec.mjs', '**/locale-navigation.spec.mjs', '**/module-recovery.spec.mjs', '**/retained-assets.spec.mjs'], timeout: 90000, expect: { timeout: 15000 },
+  testDir: './tests', testIgnore: ['**/simple-first.spec.mjs', '**/locale-navigation.spec.mjs', '**/module-recovery.spec.mjs', '**/retained-assets.spec.mjs', '**/score-evidence.spec.mjs', '**/saved-snapshot.spec.mjs', '**/touch-journey.spec.mjs', '**/score-contrast.spec.mjs'], timeout: 90000, expect: { timeout: 15000 },
   retries: 0, workers: 2, fullyParallel: true,
   reporter: [['list'], ['html', { open: 'never' }], ['json', { outputFile: 'test-results/results.json' }]],
   use: { browserName: 'chromium', baseURL: 'https://cyberdailylog.jimblogic.chatgpt.site',

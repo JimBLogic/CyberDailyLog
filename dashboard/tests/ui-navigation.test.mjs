@@ -72,3 +72,11 @@ test("ordinary clicks are intercepted; modifier clicks, middle clicks and preven
     assert.equal(isNormalUiClick({ ...normal, [key]: true }), false);
   }
 });
+
+test("rapid action takes language from current explicit URL, not an earlier React render",()=>{
+  assert.equal(resolveUiLanguage("?lang=es","en"),"es");
+  assert.equal(uiLocation("/?lang=es#methodology",resolveUiLanguage("?lang=es","en"),"overview"),"/?lang=es");
+  const source=readFileSync(new URL("../app/components/dashboard.tsx",import.meta.url),"utf8");
+  assert.match(source,/function navigate\(next: View\)[\s\S]*?actualLanguage = resolveUiLanguage\(window\.location\.search, language\)/);
+  assert.match(source,/function changeLanguage\(next: Language\)[\s\S]*?actualLanguage = resolveUiLanguage\(window\.location\.search, language\)/);
+});

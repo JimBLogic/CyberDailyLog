@@ -161,13 +161,22 @@ test('published Simple-first workflow: bilingual, keyboard, touch and defensive 
     const languageControl = page.getByRole('button', { name: t.language, exact: true });
     await byKeyboard(page, languageControl);
     await expect(page.locator('html')).toHaveAttribute('lang', locale);
-    const focusStyle = await languageControl.evaluate(el => {
+    await expect(languageControl).toHaveAttribute('aria-pressed', 'true');
+    await expect(languageControl).toBeFocused();
+    // Chromium can report the intermediate outline-offset on the first frame
+    // of a locale update even under reduced motion (0px → -3px). Require
+    // actual focus and pressed state throughout; allow 500ms for style settling.
+    const readFocusStyle = () => languageControl.evaluate(el => {
       const style = getComputedStyle(el);
-      return { style: style.outlineStyle, width: parseFloat(style.outlineWidth), offset: parseFloat(style.outlineOffset) };
+      return { style: style.outlineStyle, width: parseFloat(style.outlineWidth), offset: parseFloat(style.outlineOffset), focused: el === document.activeElement, focusVisible: el.matches(':focus-visible') };
     });
-    expect(focusStyle.style, 'keyboard focus outline is visible').not.toBe('none');
-    expect(focusStyle.width, 'keyboard focus outline has sufficient thickness').toBeGreaterThanOrEqual(2);
-    expect(focusStyle.offset, 'inset outline is not clipped by the language group').toBeLessThan(0);
+    const firstStyle = await readFocusStyle();
+    await expect.poll(async () => {
+      const f = await readFocusStyle();
+      return f.focused && f.focusVisible && f.style !== 'none' && f.width >= 2 && f.offset < 0;
+    }, { timeout: 500, intervals: [20, 50, 100], message: 'keyboard focus must settle visibly inside the language group' }).toBe(true);
+    const focusStyle = await readFocusStyle();
+    await info.attach(locale + '-language-focus-style', { body: JSON.stringify({firstStyle,focusStyle}), contentType: 'application/json' });
     await expect(brief.getByRole('heading', { level: 1, name: t.home, exact: true })).toBeVisible();
     await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
     await expect(brief.locator('[data-brief-status]')).toHaveAttribute('data-brief-status', /^(current|pending|stale|failed|unavailable)$/);

@@ -3,9 +3,15 @@ import type { DashboardData } from "@/lib/types";
 export function NativeMethodology({data, language}: {data: DashboardData; language: "es" | "en"}) {
   const es = language === "es";
   const sampleSize = data.vulnerabilities.length;
-  const validBands = sampleSize > 0 &&
-    data.scoreBands.every(band => Number.isSafeInteger(band.count) && band.count >= 0) &&
-    data.scoreBands.reduce((sum, band) => sum + band.count, 0) === sampleSize;
+  const expectedBands = [[0,2.4],[2.5,4.9],[5,7.4],[7.5,8.9],[9,10]];
+  const validBands = sampleSize > 0 && data.scoreBands.length === expectedBands.length &&
+    data.vulnerabilities.every(row => typeof row.priorityScore === "number" && Number.isFinite(row.priorityScore) &&
+      expectedBands.filter(([from,to]) => row.priorityScore >= from && row.priorityScore <= to).length === 1) &&
+    expectedBands.every(([from,to], index) => {
+      const band = data.scoreBands[index];
+      return band.from === from && band.to === to && band.label === `${from}–${to}` &&
+        band.count === data.vulnerabilities.filter(row => row.priorityScore >= from && row.priorityScore <= to).length;
+    });
   const phases = es ? [
     ["Cruzar fuentes", "Cruzamos las publicaciones de NVD de las últimas 48 horas con CISA KEV por CVE. Añadimos hasta 24 altas recientes de KEV ausentes de esa ventana."],
     ["Preseleccionar", "Ordenamos por puntuación inicial sin EPSS y consultamos FIRST solo para los primeros 160 CVE. Un dato ausente queda como desconocido."],
@@ -18,11 +24,11 @@ export function NativeMethodology({data, language}: {data: DashboardData; langua
     ["Verify and act", "Check the affected product and version against the original advisory before acting. SANS ISC and Hacker News provide context and add no points."]
   ];
   const weights = [
-    ["Base", "+0.5"],
+    ["Base", es ? "+0,5" : "+0.5"],
     ["CISA KEV", "+5"],
     [es ? "Uso conocido en ransomware" : "Known ransomware use", "+2"],
-    ["CVSS ≥ 9 / ≥ 7 / ≥ 4", "+2 / +1.25 / +0.5"],
-    ["EPSS ≥ 50% / ≥ 10% / ≥ 1%", "+2 / +1 / +0.35"]
+    ["CVSS ≥ 9 / ≥ 7 / ≥ 4", es ? "+2 / +1,25 / +0,5" : "+2 / +1.25 / +0.5"],
+    ["EPSS ≥ 50% / ≥ 10% / ≥ 1%", es ? "+2 / +1 / +0,35" : "+2 / +1 / +0.35"]
   ];
   return <section className="view-section methodology-view" data-native-view="methodology">
     <div className="view-heading"><div><span className="eyebrow">{es ? "Método" : "Methodology"}</span>
@@ -38,7 +44,7 @@ export function NativeMethodology({data, language}: {data: DashboardData; langua
           <table><thead><tr><th scope="col">{es ? "Señal" : "Signal"}</th><th scope="col">{es ? "Puntos" : "Points"}</th></tr></thead>
           <tbody>{weights.map(([signal, weight]) => <tr key={signal}><th scope="row">{signal}</th><td>{weight}</td></tr>)}</tbody></table>
         </div>
-        <p>{es ? "Se toma un solo nivel por CVSS y EPSS. El resultado se limita a 10 y se redondea a una décima. Ejemplo con KEV, CVSS 9.0 y EPSS 12%." : "Use one tier each for CVSS and EPSS. Cap at 10 and round to one decimal. Example with KEV, CVSS 9.0 and EPSS 12%."} <strong>0.5 + 5 + 2 + 1 = 8.5</strong></p>
+        <p>{es ? "Se toma un solo nivel por CVSS y EPSS. El resultado se limita a 10 y se redondea a una décima. Ejemplo con KEV, CVSS 9,0 y EPSS 12%." : "Use one tier each for CVSS and EPSS. Cap at 10 and round to one decimal. Example with KEV, CVSS 9.0 and EPSS 12%."} <strong>{es ? "0,5 + 5 + 2 + 1 = 8,5" : "0.5 + 5 + 2 + 1 = 8.5"}</strong></p>
         <h3>{es ? "Qué implica el umbral de 5" : "What the threshold of 5 means"}</h3>
         <p>{es ? "Sin KEV el máximo es 4,5. Con KEV el mínimo es 5,5. En este modelo, la explotación y el uso de ransomware proceden de KEV. Por eso el grupo prioritario coincide con los CVE de la muestra que figuran en KEV." : "Without KEV the maximum is 4.5. With KEV the minimum is 5.5. In this model, exploitation and ransomware evidence both come from KEV. The priority group therefore matches KEV entries in the sample."}</p>
         <p>{es ? "Un CVE fuera de KEV puede requerir atención. Comprueba tu exposición incluso por debajo del umbral." : "CVEs outside KEV may still require attention. Check your exposure even below the threshold."}</p>
@@ -61,7 +67,7 @@ export function NativeMethodology({data, language}: {data: DashboardData; langua
         <p>{es ? `Cada barra representa la proporción de los ${sampleSize} CVE de la muestra en ese intervalo. La cifra indica cuántos CVE contiene.` : `Each bar shows the share of the ${sampleSize} sampled CVEs in that range. The number gives the CVE count.`}</p>
         <div className="score-band-list">
           {data.scoreBands.map(band => <div key={band.label} style={{fontSize:".875rem", gridTemplateColumns:"5rem minmax(0, 1fr) 3rem"}}>
-            <span>{band.label}</span>
+            <span>{es ? band.label.replaceAll(".", ",") : band.label}</span>
             <span className="score-band-track" aria-hidden="true"><i style={{width: `${100*band.count/sampleSize}%`, background:"var(--blue)"}} /></span>
             <strong>{band.count}<span className="sr-only"> CVE</span></strong>
           </div>)}

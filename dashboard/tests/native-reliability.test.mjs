@@ -92,7 +92,7 @@ test("native Methodology renders real scoring and is distinct from Engineering i
  for(const language of ["es","en"]){
   const html=renderToStaticMarkup(createElement(method.NativeMethodology,{language,data:{...base,repositoryUrl:"https://github.com/JimBLogic/CyberDailyLog",scoreBands:[{label:"0–2",count:4}]}}));
   assert.match(html,/data-native-view="methodology"/);
-  assert.match(html,/0\.5 \+ 5 \+ 2 \+ 1 = 8\.5/);
+  assert.match(html,language==="es"?/0,5 \+ 5 \+ 2 \+ 1 = 8,5/:/0\.5 \+ 5 \+ 2 \+ 1 = 8\.5/);
   assert.match(html,/EPSS/);
   assert.doesNotMatch(html,/data-native-view="engineering"|Sites runtime/);
  }
