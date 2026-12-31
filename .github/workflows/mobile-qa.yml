@@ -7,22 +7,42 @@ name: Mobile published-site QA
         type: boolean
         default: false
       retained_assets:
-        description: Run the pinned v73 rebuilt-versus-current client compatibility fixture
+        description: Run pinned v77/v75 rebuilt-versus-current client compatibility fixtures
         type: boolean
         default: false
   pull_request:
     paths:
+      - 'dashboard/**'
       - 'qa/mobile/**'
+      - 'qa/verify_score_semantics.py'
+      - 'qa/test_verify_score_semantics.py'
+      - 'qa/verify_cvss31.py'
+      - 'qa/test_verify_cvss31.py'
+      - 'qa/verify_cvss4_reference.mjs'
+      - 'qa/verify_retained_client.mjs'
+      - 'qa/test_verify_retained_client.mjs'
+      - 'qa/test_native_priority_reference.mjs'
       - '.github/workflows/mobile-qa.yml'
   push:
     branches: [main]
     paths:
+      - 'dashboard/**'
       - 'qa/mobile/**'
+      - 'qa/verify_score_semantics.py'
+      - 'qa/test_verify_score_semantics.py'
+      - 'qa/verify_cvss31.py'
+      - 'qa/test_verify_cvss31.py'
+      - 'qa/verify_cvss4_reference.mjs'
+      - 'qa/verify_retained_client.mjs'
+      - 'qa/test_verify_retained_client.mjs'
+      - 'qa/test_native_priority_reference.mjs'
       - '.github/workflows/mobile-qa.yml'
 permissions:
   contents: read
 jobs:
   mobile:
+    # Published-site QA is explicit; a PR is evidence about its own candidate, not the current public version.
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     defaults:
@@ -45,7 +65,7 @@ jobs:
       - name: Test published Site with touch and mobile viewports
         run: npm test
       - name: Run opt-in Simple-first browser matrix
-        if: ${{ !cancelled() && steps.chromium.outcome == 'success' && ((github.event_name == 'workflow_dispatch' && inputs.simple_first) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[simple-first-qa]'))) }}
+        if: ${{ !cancelled() && steps.chromium.outcome == 'success' && inputs.simple_first }}
         run: npx --no-install playwright test --config playwright.simple-first.config.mjs
       - name: Preserve screenshots and reports, including failures
         if: always()
@@ -81,33 +101,64 @@ jobs:
         run: |
           npm ci --ignore-scripts
           npx --no-install playwright install --with-deps chromium
+      - name: Cross-check native priority boundary table (synthetic only)
+        run: node --test qa/test_native_priority_reference.mjs
+      - name: Test retained-client readback guard (synthetic only)
+        run: node --test qa/test_verify_retained_client.mjs
       - name: Run isolated candidate locale and keyboard journeys
         working-directory: qa/mobile
+        run: bash run-local-locale-qa.sh
+      - name: Run semantic mobile-first candidate matrix
+        working-directory: qa/mobile
+        env:
+          CDL_LOCAL_QA_MATRIX: score-evidence
+        run: bash run-local-locale-qa.sh
+      - name: Verify coordinate-based touch swipes and taps
+        working-directory: qa/mobile
+        env:
+          CDL_LOCAL_QA_MATRIX: touch-journey
+        run: bash run-local-locale-qa.sh
+      - name: Verify score-text foreground/background contrast
+        working-directory: qa/mobile
+        env:
+          CDL_LOCAL_QA_MATRIX: score-contrast
         run: bash run-local-locale-qa.sh
       - name: Verify missing client module and manual recovery
         working-directory: qa/mobile
         env:
           CDL_LOCAL_QA_MATRIX: module-recovery
         run: bash run-local-locale-qa.sh
-      - name: Rebuild pinned v73 dashboard for isolated compatibility
-        if: ${{ (github.event_name == 'pull_request' && github.head_ref == 'ui/camelot-v75-evidence') || (github.event_name == 'workflow_dispatch' && inputs.retained_assets) }}
+      - name: Rebuild pinned v77 and v75 for isolated compatibility
+        if: ${{ (github.event_name == 'pull_request' && github.head_ref == 'ui/camelot-v78-score-semantics') || (github.event_name == 'workflow_dispatch' && inputs.retained_assets) }}
         working-directory: .
         run: |
           set -euo pipefail
-          prior="$RUNNER_TEMP/cdl-prior-v73"
-          mkdir -p "$prior"
-          git fetch --no-tags --depth 1 origin 599d2a2d4d1e3294058910d4b661ce2cbd7a2543
-          test "$(git rev-parse FETCH_HEAD)" = 599d2a2d4d1e3294058910d4b661ce2cbd7a2543
-          git archive FETCH_HEAD dashboard | tar -x -C "$prior"
-          (cd "$prior/dashboard" && npm ci && npm run build)
-          (cd dashboard && node scripts/retain-client-assets.mjs dist/client "$prior/dashboard/dist/client" > "$RUNNER_TEMP/cdl-rebuilt-retention.json")
-          printf 'CDL_QA_PREVIOUS_SERVER=%s\n' "$prior/dashboard/dist/server" >> "$GITHUB_ENV"
-      - name: Verify previous HTML with current retained client assets
-        if: ${{ (github.event_name == 'pull_request' && github.head_ref == 'ui/camelot-v75-evidence') || (github.event_name == 'workflow_dispatch' && inputs.retained_assets) }}
+          prior77="$RUNNER_TEMP/cdl-prior-v77"
+          prior75="$RUNNER_TEMP/cdl-prior-v75"
+          mkdir -p "$prior77" "$prior75"
+          git fetch --no-tags --depth 1 origin 160447af7414fb1a5b6fe23195454ea2be7db4dc
+          test "$(git rev-parse FETCH_HEAD)" = 160447af7414fb1a5b6fe23195454ea2be7db4dc
+          git archive FETCH_HEAD dashboard | tar -x -C "$prior77"
+          git fetch --no-tags --depth 1 origin b833c487315cce42c32fd1daf632570a594094ce
+          test "$(git rev-parse FETCH_HEAD)" = b833c487315cce42c32fd1daf632570a594094ce
+          git archive FETCH_HEAD dashboard | tar -x -C "$prior75"
+          (cd "$prior77/dashboard" && npm ci && npm run build)
+          (cd "$prior75/dashboard" && npm ci && npm run build)
+          printf '%s  %s\n' e7551fd2139404a8fde126d410f1689898c59c1f6df20ea7b0172875255d4663 "$prior77/dashboard/dist/client/.vite/manifest.json" cbf86b0c641acf4c80bbe9b29560ac832649e09021a3e16f4e784f3948549bfd "$prior75/dashboard/dist/client/.vite/manifest.json" | sha256sum -c -
+          (cd dashboard && node scripts/retain-client-assets.mjs dist/client "$prior77/dashboard/dist/client" "$prior75/dashboard/dist/client" > "$RUNNER_TEMP/cdl-rebuilt-retention.json")
+          node qa/verify_retained_client.mjs dashboard/dist/client "$RUNNER_TEMP/cdl-rebuilt-retention.json"
+      - name: Verify both previous documents against current retained client assets
+        if: ${{ (github.event_name == 'pull_request' && github.head_ref == 'ui/camelot-v78-score-semantics') || (github.event_name == 'workflow_dispatch' && inputs.retained_assets) }}
         working-directory: qa/mobile
         env:
           CDL_LOCAL_QA_MATRIX: retained-assets
-        run: bash run-local-locale-qa.sh
+        run: |
+          set -euo pipefail
+          for version in 77 75; do
+            export CDL_QA_PREVIOUS_SERVER="$RUNNER_TEMP/cdl-prior-v$version/dashboard/dist/server"
+            bash run-local-locale-qa.sh
+            cp -R test-results/retained-assets "test-results/retained-assets-v$version"
+          done
       - name: Preserve local candidate QA evidence
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
@@ -116,8 +167,14 @@ jobs:
           path: |
             qa/mobile/test-results/locale-navigation/
             qa/mobile/playwright-report/locale-navigation/
+            qa/mobile/test-results/score-evidence/
+            qa/mobile/playwright-report/score-evidence/
             qa/mobile/test-results/module-recovery/
             qa/mobile/playwright-report/module-recovery/
+            qa/mobile/test-results/touch-journey/
+            qa/mobile/test-results/score-contrast/
+            qa/mobile/test-results/retained-assets-v77/
+            qa/mobile/test-results/retained-assets-v75/
             qa/mobile/test-results/retained-assets/
             qa/mobile/playwright-report/retained-assets/
           retention-days: 14

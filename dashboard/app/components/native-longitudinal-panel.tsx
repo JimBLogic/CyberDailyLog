@@ -72,7 +72,7 @@ export function NativeLongitudinalEvidence({language,report,id}:{language:"es"|"
   (report.missingExpectedSidecars??0)>0||(report.continuityGaps??0)>0||(report.pendingCloses??0)>0||!!report.reconciliationRequired;
  function display(v:number|string|boolean|undefined,kind:EventKind){
   if(v===undefined)return "";
-  if(kind==="epss-changed")return percent(typeof v==="number"?v:null);
+  if(kind==="epss-changed")return percent(typeof v==="number"?v:null,language);
   return typeof v==="boolean"?(v?(es?"sí":"yes"):"no"):typeof v==="number"?new Intl.NumberFormat(es?"es-ES":"en").format(v):v;
  }
  return <>

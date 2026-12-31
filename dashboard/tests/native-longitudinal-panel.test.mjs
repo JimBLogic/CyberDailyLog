@@ -58,7 +58,7 @@ test("healthy contiguous state still names historical selected samples without u
 });
 for(const lang of ["en","es"])test(`EPSS event percent and genuine zero match current triage (${lang})`,()=>{
  const r={...base(),...flags,complete:false,id,entry:{first:"2026-12-30",last:"2026-12-31",inSample:true,observations:2,changes:2,events:[{date:"2026-12-30",kind:"epss-changed",before:.69753,after:0},{date:"2026-12-31",kind:"epss-changed",before:.69859,after:.69753}]}};
- const html=render(r,lang);assert.match(html,/69\.859% → 69\.753%/);assert.match(html,/69\.753% → 0%/);
+ const html=render(r,lang);assert.match(html,lang==="en"?/69\.859% → 69\.753%/:/69,859\s*% → 69,753\s*%/);assert.match(html,lang==="en"?/69\.753% → 0%/:/69,753\s*% → 0\s*%/);
  assert.doesNotMatch(html,/0\.699|0,699/);assert.match(html,/—/);
 });
 

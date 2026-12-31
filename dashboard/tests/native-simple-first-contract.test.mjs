@@ -144,7 +144,10 @@ test("fixed Madrid daylight-saving fixture distinguishes collection, archival cl
     assert.ok(html.includes(language === "es" ? "sin dato, no cero" : "unavailable, not zero"));
     assert.ok(html.includes(language === "es" ? "Estado del último intento de recopilación; no en tiempo real." : "Latest collection attempt status; not real-time."));
     assert.ok(html.includes(language === "es" ? "¿Qué significan KEV, CVSS y EPSS?" : "What do KEV, CVSS and EPSS mean?"));
-    assert.equal((html.match(/\(Madrid\)/g) ?? []).length, 2);
+    assert.equal((html.match(/\(Madrid\)/g) ?? []).length, 3);
+    assert.match(html, /data-compact-status="current"/);
+    assert.ok(html.indexOf("data-compact-status") < html.indexOf("triage-queues"));
+    assert.ok(html.indexOf("triage-queues") < html.indexOf("native-first-status"));
     for (const label of copy[language]) assert.ok(html.includes(label), label);
   }
 });
@@ -429,4 +432,14 @@ test("excluded GHSA label localizes display without modifying observed source fi
   const included = deepFreeze({ ...excluded, label: "GitHub Advisories", error: "" });
   assert.equal(sourceDisplayLabel(included, "en"), "GitHub Advisories");
   assert.equal(sourceDisplayLabel(included, "es"), "GitHub Advisories");
+});
+
+for(const language of ["en","es"])test(`retained healthy observations never imply a successful failed, partial or unattempted latest check (${language})`,()=>{
+ const base=fixture();
+ for(const outcome of ["failed","partial","not-attempted","busy"]){
+  const data={...base,nativeRuntime:{...base.nativeRuntime,lastAttemptOutcome:outcome}};
+  const result=nativeHealthLabel(data,language);
+  assert.doesNotMatch(result,/Operational · native scope|Operativo · alcance nativo/);
+  assert.equal(freshness.verifiedNativeClose(data),freshness.verifiedNativeClose(base));
+ }
 });

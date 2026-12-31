@@ -44,7 +44,7 @@ test("two dated archives distinguish unknown to zero, gaps and unrelated visible
   const comparison={previousDate:"2026-12-21",currentDate:"2026-12-23",changedPriority:0,changes:[
     {id:"CVE-2026-1234",before:{epssScore:null},after:{epssScore:0}}]};
   const html=renderToStaticMarkup(createElement(ChangeLog,{comparison,language:"es"}));
-  assert.match(html,/sin dato → 0%/);assert.match(html,/intermedios sin comparar · 1/);
+  assert.match(html,/sin dato → 0\s*%/);assert.match(html,/intermedios sin comparar · 1/);
   assert.equal((html.match(/api\/daily/g)||[]).length,2);
   const closed={nativeSampleComparison:comparison,nativeDaily:{date:comparison.currentDate,publicationId:"p",attempts:[
     {outcome:"published",publication_id:"p",run_id:"r"}]},nativeRuntime:{runId:"r"}};

@@ -7,6 +7,8 @@ import { deadlineLabel } from "@/lib/deadlines";
 import { sitesFreshness, sitesCollectedAt, verifiedNativeClose } from "@/lib/sites-freshness";
 import { coreSourcesComplete } from "@/lib/sites-daily";
 import { NativeHistory } from "./native-history";
+import { ScoreEvidence } from "./score-evidence";
+import { boundedDisplayScore, cvssEvidence, cvss4VectorScope, displayScore, nativeSeverityDistributionValid, reviewPriorityOrder } from "@/lib/score-presentation";
 import { ChangeLog, sameEdition, share, inQueue, kevAvailable, percent, TriageQueues, type Queue } from "./native-triage";
 import { NativeMethodology } from "./native-methodology";
 import { SourceAttribution } from "./source-attribution";
@@ -800,7 +802,10 @@ function nativeHealthLabel(data: DashboardData, language: Language) {
   const es = language === "es";
   if (data.nativeRuntime?.storage !== "persistent") return es ? "Persistencia no confirmada" : "Storage unconfirmed";
   if (data.nativeRuntime?.lastAttemptOutcome === "busy") return es ? "Consulta en curso · último resultado conservado" : "Collection in progress · previous result retained";
+  if (data.nativeRuntime?.lastAttemptOutcome === "failed") return es ? "Último intento fallido · colección no confirmada" : "Latest attempt failed · collection unconfirmed";
+  if (data.nativeRuntime?.lastAttemptOutcome === "not-attempted" || !data.nativeRuntime?.lastAttemptOutcome) return es ? "Último intento sin confirmar" : "Latest attempt unconfirmed";
   if (!coreSourcesComplete(data.sourceHealth)) return es ? "Núcleo incompleto" : "Incomplete core";
+  if (data.nativeRuntime?.lastAttemptOutcome === "partial") return es ? "Último intento parcial · revisar fuentes" : "Latest attempt partial · review sources";
   if (data.pipelineStatus === "degraded") return es ? "Núcleo completo · fuentes opcionales degradadas" : "Core complete · optional sources degraded";
   return es ? "Operativo · alcance nativo" : "Operational · native scope";
 }
@@ -824,10 +829,6 @@ function localizedAction(value: string, language: Language) {
     return COPY.es.inventoryFallback;
   }
   return value;
-}
-
-function severityClass(severity: Severity) {
-  return `severity-${severity.toLowerCase()}`;
 }
 
 function attentionItem(item: Vulnerability) {
@@ -1140,23 +1141,25 @@ function RiskDistribution({
 }) {
   const t = COPY[language];
 
-  const total = data.distribution.reduce((sum, item) => sum + item.count, 0);
+  const native = data.dataMode === "sites-native";
+  const valid = !native || nativeSeverityDistributionValid(data);
+  const total = valid ? data.distribution.reduce((sum, item) => sum + item.count, 0) : 0;
   return (
     <section className="paper-panel risk-panel" aria-labelledby="risk-title">
       <div className="panel-heading">
         <div>
           <span className="section-label" id="risk-title">
-            {data.dataMode === "sites-native" ? (language==="es" ? "Severidad CVSS" : "CVSS severity") : t.riskDistribution}
+            {native ? (language==="es" ? "Severidad CVSS comunicada" : "Reported CVSS severity") : t.riskDistribution}
           </span>
           <span className="heading-stat">
-            <strong>{data.assessed}</strong> {t.assessed}
+            <strong>{native ? data.vulnerabilities.length : data.assessed}</strong> {t.assessed}
           </span>
         </div>
-        <span className="threshold-stat">
+        {data.dataMode !== "sites-native" && <span className="threshold-stat">
           <strong>{data.aboveThreshold}</strong> {t.above}
-        </span>
+        </span>}
       </div>
-      <div className="risk-bars">
+      {!valid ? <p role="status">{language === "es" ? "Distribución no disponible: los recuentos no coinciden con la muestra." : "Distribution unavailable: counts do not match the sample."}</p> : <div className="risk-bars">
         {data.distribution.map((item) => (
           <div className="risk-row" key={item.key}>
             <span className="risk-label">
@@ -1174,11 +1177,11 @@ function RiskDistribution({
             </span>
             <strong>{item.count}</strong>
             <span className="risk-percent">
-              {total ? `${((item.count / total) * 100).toFixed(1)}%` : "—"}
+              {total ? new Intl.NumberFormat(language === "es" ? "es-ES" : "en-GB", {style:"percent",minimumFractionDigits:1,maximumFractionDigits:1}).format(item.count / total) : "—"}
             </span>
           </div>
         ))}
-      </div>
+      </div>}
     </section>
   );
 }
@@ -1211,24 +1214,20 @@ function PriorityCard({
         <span>{item.id}</span>
       </button>
       <div className="priority-score-row">
-        <strong>{item.priorityScore.toFixed(1)}<small>/10</small>{native && <small className="native-priority-caption">{language === "es" ? "Prioridad del modelo" : "Model priority"}</small>}</strong>
+        <ScoreEvidence item={item} language={language} native={native} />
         <div>
-          <span>{native ? "CVSS · " : ""}{severityLabel(item.severity, language)}</span>
           <h2>{item.title}</h2>
         </div>
       </div>
       <div className="priority-facts">
-        <span>
-          <i>◈</i>
-          {item.cvssScore === null ? "CVSS —" : `CVSS ${item.cvssScore.toFixed(1)}`}
-        </span>
+
         <span>
           <i>⌁</i>
           {item.cisaKev ? "CISA KEV" : checked ? (native ? (language === "es" ? "No constaba en esta edición" : "Not listed in this edition") : t.notKev) : (native ? (language === "es" ? "KEV sin verificar" : "KEV unverified") : "KEV —")}
         </span>
         <span>
           <i>◎</i>
-          {item.knownExploited ? t.exploited : checked ? (native ? (language==="es"?"Sin indicio en esta edición":"No signal in this edition") : t.noConfirmed) : (language==="es"?"Sin verificar":"Unverified")}
+          {item.knownExploited ? t.exploited : checked ? (native ? (language==="es"?"Sin señal KEV/explotación en esta edición":"No KEV/exploitation signal in this edition") : t.noConfirmed) : (language==="es"?"Sin verificar":"Unverified")}
         </span>
         <span>
           <i>□</i>
@@ -1784,9 +1783,9 @@ function VulnerabilityList({
           return Date.parse(b.publishedAt) - Date.parse(a.publishedAt);
         }
         if (sort === "cvss") {
-          return (b.cvssScore ?? -1) - (a.cvssScore ?? -1);
+          return (boundedDisplayScore(b.cvssScore) ? b.cvssScore : -1) - (boundedDisplayScore(a.cvssScore) ? a.cvssScore : -1);
         }
-        return b.priorityScore - a.priorityScore;
+        return reviewPriorityOrder(a,b);
       });
   }, [activeSeverity, queue, checked, data.vulnerabilities, query, sort, watchOnly, watchlist]);
 
@@ -1849,7 +1848,7 @@ function VulnerabilityList({
         {data.dataMode==="sites-native" && <button type="button" className={`filter-toggle ${queue==="critical" ? "active" : ""}`}
           aria-pressed={queue==="critical"} disabled={!checked && queue!=="critical"}
           onClick={()=>setQueue(queue==="critical"?"all":"critical")}>
-          {language==="es"?"Críticas fuera de KEV":"Critical outside KEV"}
+          {language==="es"?"CVSS ≥9 fuera de KEV":"CVSS ≥9 outside KEV"}
         </button>}
         <button
           ref={watchFilterRef}
@@ -1874,7 +1873,7 @@ function VulnerabilityList({
       </div>
       <div className="list-summary" role="status" aria-live="polite">
         <span>{t.showing} <strong>{items.length}</strong> / {data.vulnerabilities.length} {t.items}</span>
-        <span className="dataset-scope" id="severity-scope">{data.dataMode === "sites-native" ? (language === "es" ? "Número: prioridad del modelo (0–10). Etiqueta: severidad CVSS. Exporta JSON para ver todos los datos." : "Number: model priority (0–10). Label: CVSS severity. Export JSON to inspect all data.") : (language === "es" ? "Severidades de esta selección; exporta JSON para ver los datos." : "Severities in this selection; export JSON to inspect the data.")}</span>
+        <span className="dataset-scope" id="severity-scope">{language === "es" ? "CVSS = severidad técnica. Prioridad = orden de revisión (0–10); no es CVSS. EPSS = probabilidad a 30 días. Los filtros usan la categoría comunicada por la fuente." : "CVSS = technical severity. Priority = review ranking (0–10), not CVSS. EPSS = 30-day probability. Filters use the source-reported category."}</span>
         {(query || severity !== "ALL" || queue !== "all" || watchOnly) ? (
           <button type="button" className="reset-filters" onClick={() => { reset(); searchRef.current?.focus(); }}>
             {language === "es" ? "Limpiar filtros" : "Clear filters"}
@@ -1893,18 +1892,13 @@ function VulnerabilityList({
             >
               <Icon name="star" size={18} />
             </button>
-            <div className={`severity-marker ${severityClass(item.severity)}`}>
-              <span className={data.dataMode === "sites-native" ? "native-marker-priority" : undefined}>{data.dataMode === "sites-native" && <small>{language === "es" ? "Prioridad" : "Priority"}</small>}{item.priorityScore.toFixed(1)}</span>
-              <small>{data.dataMode === "sites-native" ? "CVSS · " : ""}{severityLabel(item.severity, language)}</small>
-            </div>
+            <ScoreEvidence item={item} language={language} native={data.dataMode === "sites-native"} />
             <button className="vulnerability-main" aria-label={`${t.details}: ${item.id} — ${item.title}`} onClick={() => onOpen(item)}>
               <span className="vulnerability-id">{item.id}</span>
               <strong>{item.title}</strong>
               <span className="vulnerability-summary">{item.summary}</span>
               <span className="vulnerability-meta">
-                {item.cvssScore !== null ? `CVSS ${item.cvssScore.toFixed(1)}` : "CVSS —"}
-                <i />
-                {item.epssScore !== null ? `EPSS ${percent(item.epssScore)}` : "EPSS —"}
+                <span>EPSS {percent(item.epssScore, language)}{percent(item.epssScore, language) === "—" ? (language === "es" ? " (sin dato)" : " (unknown)") : ""}</span>
                 <i />
                 {item.sourceName}
                 <i />
@@ -1917,7 +1911,7 @@ function VulnerabilityList({
               {item.cisaKev ? <span className="flag critical">KEV{item.kevDateAdded ? ` · ${item.kevDateAdded}` : ""}</span> : null}
               {item.knownExploited ? <span className="flag critical">{t.exploited}</span> : null}
               {item.knownRansomwareUse ? <span className="flag critical">{t.ransomware}</span> : null}
-              {!attentionItem(item) ? <span className="flag neutral">{checked ? (data.dataMode === "sites-native" ? (language === "es" ? "Sin indicio en esta edición" : "No signal in this edition") : t.noConfirmed) : (language==="es"?"KEV sin verificar":"KEV unverified")}</span> : null}
+              {!attentionItem(item) ? <span className="flag neutral">{checked ? (data.dataMode === "sites-native" ? (language === "es" ? "Sin señal KEV/explotación en esta edición" : "No KEV/exploitation signal in this edition") : t.noConfirmed) : (language==="es"?"KEV sin verificar":"KEV unverified")}</span> : null}
             </div>
           </article>
         ))}
@@ -2551,9 +2545,6 @@ function DetailDialog({
       >
         <div className="dialog-header">
           <div>
-            <span className={`severity-pill ${severityClass(item.severity)}`}>
-              {severityLabel(item.severity, language)}
-            </span>
             <h2 id="dialog-title">{item.id}</h2>
           </div>
           <div>
@@ -2571,17 +2562,11 @@ function DetailDialog({
           </div>
         </div>
         <div className="dialog-scoreline">
+          <ScoreEvidence item={item} language={language} native={native} />
           <div>
-            <span>{t.priority}</span>
-            <strong>{item.priorityScore.toFixed(1)}</strong>
-          </div>
-          <div>
-            <span>CVSS</span>
-            <strong>{item.cvssScore?.toFixed(1) ?? "—"}</strong>
-          </div>
-          <div>
-            <span>EPSS</span>
-            <strong>{percent(item.epssScore)}</strong>
+            <span>EPSS · {language === "es" ? "30 días" : "30 days"}</span>
+            <strong>{percent(item.epssScore, language)}</strong>
+            {percent(item.epssScore, language) === "—" && <small>{language === "es" ? "Sin dato" : "Unknown"}</small>}
           </div>
           <div>
             <span>CISA KEV</span>
@@ -2592,7 +2577,9 @@ function DetailDialog({
         <div className="dialog-body">
           <h3>{item.title}</h3>
           <p className="dialog-summary">{item.summary}</p>
-          <details className="evidence-guide"><summary>{language === "es" ? "Cómo leer estas señales" : "How to read these signals"}</summary><p>{language === "es" ? "CVSS describe severidad técnica. EPSS estima probabilidad de explotación a 30 días. CISA KEV registra explotación conocida. Ninguna señal confirma por sí sola que tu versión esté afectada: contrasta producto y versión con el aviso original." : "CVSS describes technical severity. EPSS estimates exploitation probability over 30 days. CISA KEV records known exploitation. No signal alone confirms that your version is affected: check the product and version in the original advisory."}</p></details>
+          <details className="evidence-guide"><summary>{language === "es" ? "Cómo leer estas señales" : "How to read these signals"}</summary><p>{language === "es" ? `CVSS describe severidad técnica. La ${native ? "prioridad CDL" : "prioridad del informe"} (0–10) ordena la revisión; no es CVSS. EPSS estima probabilidad de explotación a 30 días. CISA KEV registra explotación conocida. Ninguna señal confirma por sí sola que tu versión esté afectada: contrasta producto y versión con el aviso original.` : `CVSS describes technical severity. ${native ? "CDL priority" : "Report priority"} (0–10) ranks review; it is not CVSS. EPSS estimates exploitation probability over 30 days. CISA KEV records known exploitation. No signal alone confirms that your version is affected: check the product and version in the original advisory.`}</p></details>
+          {native && <p className="evidence-note">{language === "es" ? "El informe no acredita la fecha de referencia de cada probabilidad EPSS. La hora de recopilación no es la fecha del modelo." : "This report does not verify each EPSS probability's reference date. Collection time is not the model date."}</p>}
+          <details className="evidence-guide cvss-vector"><summary>{language === "es" ? "Vector CVSS de origen" : "Source CVSS vector"}</summary><p>{language === "es" ? "Valor comunicado por la fuente; no recalculado por CyberDailyLog." : "Source-reported value; not recalculated by CyberDailyLog."} {item.cvssVersion ? `CVSS v${item.cvssVersion}` : ""}</p>{item.cvssVersion === "4.0" && <p>{language === "es" ? "Alcance del vector: " : "Vector scope: "}{cvss4VectorScope(item.cvssVector) ?? (language === "es" ? "No acreditado" : "Unconfirmed")}. {language === "es" ? "B: base; T: amenaza; E: entorno. El vector suministrado puede incluir métricas adicionales." : "B: base; T: threat; E: environmental. The supplied vector may include additional metrics."}</p>}{item.cvssVector ? <code>{item.cvssVector}</code> : <p>{language === "es" ? "Vector no disponible" : "Vector unavailable"}</p>} <a href="https://www.first.org/cvss/" target="_blank" rel="noreferrer">FIRST CVSS</a></details>
           <ChangeLog comparison={comparison} language={language} only={item.id} />
           {native && <NativeLongitudinalPanel key={item.id} id={item.id} language={language} />}
           <CtiHistory item={item} language={language} />
@@ -2671,9 +2658,11 @@ function NativeFirstBrief({
           <span className="eyebrow">{es ? "Lectura simple · Blue Team" : "Simple view · Blue Team"}</span>
           <h1 id="daily-triage-title">{es ? "Revisión diaria de vulnerabilidades" : "Daily vulnerability review"}</h1>
           <p>{es ? "Revisa primero la explotación conocida y contrasta tus productos y versiones con los avisos originales." : "Review known exploitation first and compare your products and versions with the original advisories."}</p>
-          <p>{es ? "El informe selecciona hasta 160 registros CVE (identificadores públicos de vulnerabilidades conocidas), no escanea tus dispositivos. — en una métrica significa sin dato, no cero." : "The report selects up to 160 CVE records (public identifiers for known vulnerabilities); it does not scan your devices. — in a metric means unavailable, not zero."}</p>
+          <p className="native-first-compact-scope">{es ? "Hasta 160 CVE · no es un escaneo de tus dispositivos." : "Up to 160 CVEs · not a scan of your devices."}</p>
+          <p className="native-first-at-a-glance" data-compact-status={freshness}><strong>{labels[freshness]}</strong> · {sitesCollectedAt(data.generatedAt, language)} (Madrid). {closeConfirmed ? (es ? "Cierre archivado verificado." : "Archived close verified.") : (es ? "Cierre sin confirmar." : "Close unconfirmed.")}</p>
         </div>
       </header>
+      <TriageQueues data={data} language={language} open={onReview} />
       <dl className="native-first-status" aria-label={es ? "Estado y alcance del informe" : "Report status and scope"}>
         <div data-brief-status={freshness}>
           <dt>{es ? "Recopilación" : "Collection"}</dt>
@@ -2692,10 +2681,10 @@ function NativeFirstBrief({
           <dd><strong>{health}</strong><small>{es ? "Estado del último intento de recopilación; no en tiempo real." : "Latest collection attempt status; not real-time."}</small></dd>
         </div>
       </dl>
-      <TriageQueues data={data} language={language} open={onReview} />
       <details className="native-first-legend">
         <summary>{es ? "¿Qué significan KEV, CVSS y EPSS?" : "What do KEV, CVSS and EPSS mean?"}</summary>
         <p>{es ? "KEV registra explotación conocida; CVSS describe severidad técnica; EPSS estima probabilidad de explotación durante los próximos 30 días. Ninguna señal confirma por sí sola que tu equipo esté afectado." : "KEV records known exploitation; CVSS describes technical severity; EPSS estimates exploitation probability over the next 30 days. No signal alone confirms that your device is affected."}</p>
+        <p>{es ? "El informe selecciona hasta 160 registros CVE (identificadores públicos de vulnerabilidades conocidas), no escanea tus dispositivos. — en una métrica significa sin dato, no cero." : "The report selects up to 160 CVE records (public identifiers for known vulnerabilities); it does not scan your devices. — in a metric means unavailable, not zero."}</p>
       </details>
       <section className="native-first-changes" aria-labelledby="brief-changes-title" data-brief-comparison={comparison ? "verified" : "unavailable"}>
         <h2 id="brief-changes-title">{es ? "Cambios entre cierres verificados" : "Changes between verified closes"}</h2>
@@ -2802,7 +2791,8 @@ export function Dashboard({ initialData, renderedAt, initialLanguage = "en" }: {
 
   function changeLanguage(next: Language) {
     const currentPath = window.location.pathname + window.location.search + window.location.hash;
-    const canonicalCurrent = uiLocation(currentPath, language);
+    const actualLanguage = resolveUiLanguage(window.location.search, language);
+    const canonicalCurrent = uiLocation(currentPath, actualLanguage);
     if (canonicalCurrent !== currentPath) window.history.replaceState(window.history.state, "", canonicalCurrent);
     const nextPath = uiLocation(canonicalCurrent, next);
     if (nextPath !== canonicalCurrent) window.history.pushState(null, "", nextPath);
@@ -2904,11 +2894,13 @@ export function Dashboard({ initialData, renderedAt, initialLanguage = "en" }: {
 
   function navigate(next: View) {
     const currentPath = window.location.pathname + window.location.search + window.location.hash;
-    const canonicalCurrent = uiLocation(currentPath, language);
+    const actualLanguage = resolveUiLanguage(window.location.search, language);
+    const canonicalCurrent = uiLocation(currentPath, actualLanguage);
     if (canonicalCurrent !== currentPath) window.history.replaceState(window.history.state, "", canonicalCurrent);
-    const nextPath = uiLocation(canonicalCurrent, language, next);
+    const nextPath = uiLocation(canonicalCurrent, actualLanguage, next);
     if (nextPath !== canonicalCurrent) window.history.pushState(null, "", nextPath);
     setLocationPath(nextPath);
+    setLanguage(actualLanguage);
     viewRef.current = next;
     setView(next);
     if (next !== "overview") setAdvancedOpen(false);
@@ -2922,7 +2914,7 @@ export function Dashboard({ initialData, renderedAt, initialLanguage = "en" }: {
     navigate(next);
   }
 
-  const topItem = data.vulnerabilities[0];
+  const topItem = [...data.vulnerabilities].filter(item => boundedDisplayScore(item.priorityScore)).sort(reviewPriorityOrder)[0];
   const native = data.dataMode==="sites-native";
   const es = language==="es";
   const unavailable = native && !data.generatedAt;
@@ -2940,7 +2932,7 @@ export function Dashboard({ initialData, renderedAt, initialLanguage = "en" }: {
   const showFreshness = native && (freshness !== "current" || data.pipelineStatus !== "operational");
   const dailyPicks = view === "overview" && !!topItem && (<section className="daily-picks" aria-labelledby="daily-picks-title">
             <div className="daily-picks-heading"><div><span className="eyebrow">01 / {language === "es" ? "Lectura rápida" : "Quick read"}</span><h2 id="daily-picks-title">{language === "es" ? "En el foco" : "In focus"}</h2><p>{language === "es" ? "Selección por prioridad del último informe disponible. Abre cada expediente para comprobar sus fuentes." : "Ranked selection from the latest available report. Open each case to check its sources."}</p></div><button className="button secondary compact" onClick={() => review("all")}>{t.allIntel} <Icon name="arrow" size={16} /></button></div>
-            <div className="daily-picks-grid">{[...data.vulnerabilities].sort((a,b) => b.priorityScore - a.priorityScore).slice(0,3).map((item,index) => <button className="daily-pick" key={item.id} onClick={() => setSelected(item)}><span className="pick-number">0{index+1}</span><span className="pick-content"><span className="pick-id">{item.id}</span><strong>{item.title}</strong><span className="pick-signals"><span>CVSS {item.cvssScore?.toFixed(1) ?? "—"}</span><span>EPSS {percent(item.epssScore)}</span><span>{item.cisaKev ? `KEV ${t.yes}` : native ? (kevAvailable(data) ? (es ? "No constaba en KEV en esta edición" : "Not listed in KEV in this edition") : (es ? "KEV sin verificar" : "KEV unverified")) : "KEV —"}</span></span><span className="pick-open">{t.details} ↗</span></span></button>)}</div>
+            <div className="daily-picks-grid">{[...data.vulnerabilities].filter(item => boundedDisplayScore(item.priorityScore)).sort(reviewPriorityOrder).slice(0,3).map((item,index) => <button className="daily-pick" key={item.id} onClick={() => setSelected(item)}><span className="pick-number">0{index+1}</span><span className="pick-content"><span className="pick-id">{item.id}</span><strong>{item.title}</strong><span className="pick-signals"><span>CVSS{cvssEvidence(item, language).version ? ` v${cvssEvidence(item, language).version}` : ""} {cvssEvidence(item, language).value}{cvssEvidence(item, language).value !== "—" ? "/10" : ""} · {cvssEvidence(item, language).label}</span><span>{native ? (es ? "Prioridad CDL" : "CDL priority") : (es ? "Prioridad del informe" : "Report priority")} {displayScore(item.priorityScore, language)}{displayScore(item.priorityScore, language) !== "—" ? "/10" : ""}</span><span>EPSS {percent(item.epssScore, language)}</span><span>{item.cisaKev ? `KEV ${t.yes}` : native ? (kevAvailable(data) ? (es ? "No constaba en KEV en esta edición" : "Not listed in KEV in this edition") : (es ? "KEV sin verificar" : "KEV unverified")) : "KEV —"}</span></span><span className="pick-open">{t.details} ↗</span></span></button>)}</div>
           </section>);
   const overviewDetails = view === "overview" ? (<>
           <section className={native ? "hero-grid native-overview-context" : "hero-grid"}>
