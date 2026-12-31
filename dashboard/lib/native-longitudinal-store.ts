@@ -12,7 +12,8 @@ export function shardFor(id:string){let hash=2166136261;for(let i=0;i<id.length;
 const TTL=15*60_000;
 type Reader=(bucket:ReportBucket,date:string)=>Promise<DashboardData|null>;
 const cache=new WeakMap<ReportBucket,{end:string;expires:number;promise:Promise<Projection>}>();
-type Projection={ledger:Ledger;complete:boolean;source:"checkpoint"|"archive-replay";missing:number;invalidSidecars:number};
+type Projection={ledger:Ledger;complete:boolean;source:"checkpoint"|"archive-replay";missing:number;invalidSidecars:number;missingExpectedSidecars:number;continuityGaps:number};
+type LoadedDay={batch:Batch|null;invalid:boolean;missingExpected:boolean;error:boolean};
 function dates(end:string){const t=Date.parse(end+"T12:00:00Z");return Array.from({length:DAYS},(_,i)=>new Date(t-(DAYS-1-i)*86400000).toISOString().slice(0,10));}
 function key(date:string){if(!validArchiveDate(date))throw Error("Invalid date");return PREFIX+"daily/"+date+".json";}
 function matches(b:Batch,a:DashboardData){
@@ -40,7 +41,9 @@ export async function saveObservationBatch(bucket:ReportBucket,a:DashboardData,b
  try{
   const k=key(b.date);const old=await bucket.get(k);
   if(!old)await bucket.put(k,json,{onlyIf:{etagDoesNotMatch:"*"}});
-  const read=await bucket.get(k);return !!read&&JSON.stringify(await read.json())===json;
+  const read=await bucket.get(k);const ok=!!read&&JSON.stringify(await read.json())===json;
+  if(ok)cache.delete(bucket); // exact newly available evidence invalidates only the derived replay
+  return ok;
  }catch{return false;}
 }
 function validLedger(x:unknown):x is Ledger{
@@ -62,27 +65,31 @@ function validLedger(x:unknown):x is Ledger{
  }
  return v.sample.every(id=>!!v.entries[id]);
 }
-async function loadDay(bucket:ReportBucket,date:string,read:Reader):Promise<{batch:Batch|null;invalid:boolean;error:boolean}>{
+async function loadDay(bucket:ReportBucket,date:string,read:Reader,knownArchive?:DashboardData):Promise<LoadedDay>{
  try{
-  const a=await read(bucket,date);
-  if(!a){const raw=await bucket.get("cyberdailylog/native/daily/"+date+".json");return {batch:null,invalid:false,error:!!raw};}
-  const fallback=sampleBatch(a);if(!fallback)return {batch:null,invalid:false,error:true};
-  // Pre-v66 archives cannot have a full-received sidecar. Avoid needless R2 reads.
-  if(a.nativeRuntime?.longitudinalProjection!=="received-v1")return {batch:fallback,invalid:false,error:false};
-  let invalid=false;
+  const a=knownArchive??await read(bucket,date);
+  if(!a){const raw=await bucket.get("cyberdailylog/native/daily/"+date+".json");return {batch:null,invalid:false,missingExpected:false,error:!!raw};}
+  const fallback=sampleBatch(a);if(!fallback)return {batch:null,invalid:false,missingExpected:false,error:true};
+  // Pre-v66 archives cannot have a full-received sidecar. A received-v1
+  // archive explicitly expects one: sample fallback cannot certify it.
+  if(a.nativeRuntime?.longitudinalProjection!=="received-v1")return {batch:fallback,invalid:false,missingExpected:false,error:false};
   try{
-   const obj=await bucket.get(key(date));if(obj){
-    const value=await obj.json<unknown>();
-    if(validateBatch(value)&&value.scope==="received"&&matches(value,a))return {batch:value,invalid:false,error:false};
-    invalid=true;
-   }
-  }catch{invalid=true;}
-  return {batch:fallback,invalid,error:false};
- }catch{return {batch:null,invalid:false,error:true};}
+   const obj=await bucket.get(key(date));
+   if(!obj)return {batch:fallback,invalid:false,missingExpected:true,error:false};
+   const value=await obj.json<unknown>();
+   if(validateBatch(value)&&value.scope==="received"&&matches(value,a))return {batch:value,invalid:false,missingExpected:false,error:false};
+  }catch{/* An unreadable expected sidecar is invalid, not a confirmed sample-only close. */}
+  return {batch:fallback,invalid:true,missingExpected:false,error:false};
+ }catch{return {batch:null,invalid:false,missingExpected:false,error:true};}
+}
+async function* loadDays(bucket:ReportBucket,days:string[],read:Reader):AsyncGenerator<LoadedDay>{
+ // Keep the five-day concurrency and memory bound for read-only projection.
+ for(let i=0;i<days.length;i+=5)for(const row of await Promise.all(days.slice(i,i+5).map(date=>loadDay(bucket,date,read))))yield row;
 }
 /** Read bounded archives with concurrency five. Missing archives remain
- * missing, not empty observations. The checkpoint must match a canonical
- * publication before using it. A long discontinuity is not silently skipped. */
+ * missing, not empty observations. Only dates between observed closes are
+ * continuity gaps; a leading unavailable history or today's pending close
+ * is not a fabricated observation or automatically a failed close. */
 async function project(bucket:ReportBucket,end:string,read:Reader,initial?:Ledger):Promise<Projection>{
  const ledger=initial??emptyLedger();
  const available=dates(end);
@@ -90,15 +97,22 @@ async function project(bucket:ReportBucket,end:string,read:Reader,initial?:Ledge
  if(start&&start<available[0])throw Error("Checkpoint older than replay window; historical reconciliation required");
  if(start&&start>end)throw Error("Checkpoint later than requested end");
  const needed=available.filter(d=>!start||d>start);
- let missing=0,invalidSidecars=0,complete=true;
- for(let i=0;i<needed.length;i+=5){
-  const rows=await Promise.all(needed.slice(i,i+5).map(date=>loadDay(bucket,date,read)));
-  for(const row of rows){if(row.error)complete=false;if(row.invalid)invalidSidecars++;if(row.batch)applyBatch(ledger,row.batch);else missing++;}
+ let missing=0,invalidSidecars=0,missingExpectedSidecars=0,complete=true,continuityGaps=0,gap=0,started=!!start;
+ for await(const row of loadDays(bucket,needed,read)){
+  if(row.error||row.invalid||row.missingExpected)complete=false;
+  if(row.invalid)invalidSidecars++;
+  if(row.missingExpected)missingExpectedSidecars++;
+  if(row.batch){if(started)continuityGaps+=gap;gap=0;started=true;applyBatch(ledger,row.batch);}
+  else{missing++;if(started)gap++;}
  }
- return {ledger,complete,source:initial?"checkpoint":"archive-replay",missing,invalidSidecars};
+ return {ledger,complete:complete&&!!ledger.lastDate&&continuityGaps===0,source:initial?"checkpoint":"archive-replay",missing,invalidSidecars,missingExpectedSidecars,continuityGaps};
 }
 type Summary=Pick<Ledger,"firstDate"|"lastDate"|"lastPublicationId"|"sampleCloses"|"receivedCloses"|"observedCount"|"changes"|"sampleExits"|"sampleReturns">;
-type Manifest={schema:2;summary:Summary;missing:number;invalidSidecars:number;previous:string|null};
+type Continuity="verified-contiguous-v1"|"unresolved-legacy-v1";
+type Manifest={schema:2;summary:Summary;missing:number;invalidSidecars:number;previous:string|null;
+ continuity?:Continuity;missingExpectedSidecars?:number;legacyAnchors?:string[]};
+function spanDays(first:string|null,last:string|null){return first&&last?1+Math.round((Date.parse(last)-Date.parse(first))/86400000):0;}
+function representedGaps(s:Summary){return Math.max(0,spanDays(s.firstDate,s.lastDate)-s.sampleCloses);}
 function generation(id:string){
  if(!/^[A-Za-z0-9._-]{1,150}$/.test(id))throw Error("Invalid publication identity");
  return PREFIX+"checkpoint/"+id+"/";
@@ -114,15 +128,54 @@ function validManifest(v:unknown):v is Manifest{
  return m.schema===2&&!!x&&!!x.firstDate&&!!x.lastDate&&validArchiveDate(x.firstDate)&&validArchiveDate(x.lastDate)&&x.firstDate<=x.lastDate&&
    typeof x.lastPublicationId==="string"&&/^[A-Za-z0-9._-]{1,150}$/.test(x.lastPublicationId)&&
    [x.sampleCloses,x.receivedCloses,x.observedCount,x.changes,x.sampleExits,x.sampleReturns,m.missing,m.invalidSidecars].every(n=>Number.isSafeInteger(n)&&n>=0)&&
-   x.receivedCloses<=x.sampleCloses&&(m.previous===null||typeof m.previous==="string"&&/^[A-Za-z0-9._-]{1,150}$/.test(m.previous)&&m.previous!==x.lastPublicationId);
+   x.sampleCloses>=1&&x.sampleCloses<=spanDays(x.firstDate,x.lastDate)&&x.receivedCloses<=x.sampleCloses&&
+   (m.continuity===undefined||m.continuity==="verified-contiguous-v1"||m.continuity==="unresolved-legacy-v1")&&
+   (m.missingExpectedSidecars===undefined||Number.isSafeInteger(m.missingExpectedSidecars)&&m.missingExpectedSidecars>=0)&&
+   (m.continuity!=="verified-contiguous-v1"||(x.sampleCloses===spanDays(x.firstDate,x.lastDate)&&m.invalidSidecars===0&&m.missingExpectedSidecars===0))&&
+   (m.continuity==="unresolved-legacy-v1"?Array.isArray(m.legacyAnchors)&&m.legacyAnchors.length>=1&&m.legacyAnchors.length<=2&&
+    new Set(m.legacyAnchors).size===m.legacyAnchors.length&&m.legacyAnchors.every(id=>typeof id==="string"&&/^[A-Za-z0-9._-]{1,150}$/.test(id)&&id!==x.lastPublicationId):m.legacyAnchors===undefined)&&
+   (m.previous===null||typeof m.previous==="string"&&/^[A-Za-z0-9._-]{1,150}$/.test(m.previous)&&m.previous!==x.lastPublicationId);
 }
 async function checkpoint(bucket:ReportBucket,read:Reader){
- const obj=await bucket.get(CHECKPOINT);if(!obj)return {obj:null,manifest:undefined};
+ const obj=await bucket.get(CHECKPOINT);if(!obj)return {obj:null,manifest:undefined,lastArchive:undefined};
  const x=await obj.json<unknown>();
  if(!validManifest(x))throw Error("Invalid checkpoint manifest");
  const day=await read(bucket,x.summary.lastDate!);
- if(day?.nativeDaily?.publicationId!==x.summary.lastPublicationId)throw Error("Unverified checkpoint publication");
- return {obj,manifest:x};
+ if(!day||day.nativeDaily?.publicationId!==x.summary.lastPublicationId)throw Error("Unverified checkpoint publication");
+ return {obj,manifest:x,lastArchive:day};
+}
+/** Legacy manifests did not prove that every date/expected sidecar was
+ * included. Never erase their retained observations or silently certify
+ * them. A short fully available interval can be checked without rebuilding;
+ * otherwise keep an explicit unresolved marker through future healthy appends. */
+async function checkpointContinuity(bucket:ReportBucket,m:Manifest,read:Reader,lastArchive?:DashboardData){
+ const s=m.summary,span=spanDays(s.firstDate,s.lastDate),missingExpected=m.missingExpectedSidecars??0;
+ const unavailable=m.continuity==="unresolved-legacy-v1"||span!==s.sampleCloses||m.invalidSidecars>0||missingExpected>0;
+ // A marker certifies the prior projection under the stored evidence contract,
+ // not eternal object availability. Recheck only its latest archive/expected
+ // sidecar, reusing the canonical archive already read. Transient loss cannot
+ // become an irreversible legacy gap or advance the checkpoint.
+ if(m.continuity!==undefined){
+  const row=await loadDay(bucket,s.lastDate!,read,lastArchive);
+  return {reconciliationRequired:unavailable,missingExpectedSidecars:missingExpected+(row.missingExpected?1:0),
+   latestEvidenceUnavailable:!row.batch||row.error||row.invalid||row.missingExpected,latestInvalidSidecar:row.invalid};
+ }
+ // An unmarked legacy checkpoint may have been promoted without evidence
+ // now known to be required. Keep its useful retained state provisional.
+ if(unavailable||span>DAYS)return {reconciliationRequired:true,missingExpectedSidecars:missingExpected,latestEvidenceUnavailable:false,latestInvalidSidecar:false};
+ let count=0,missing=0,received=0,incomplete=false,latestEvidenceUnavailable=false,latestInvalidSidecar=false;
+ const allReceived=s.receivedCloses===span;
+ for await(const row of loadDays(bucket,dates(s.lastDate!).filter(d=>d>=s.firstDate!),read)){
+  count++;if(row.missingExpected)missing++;if(row.batch?.scope==="received")received++;
+  // In a short contiguous legacy interval that recorded every close as
+  // received, loss of the latest sidecar contradicts the retained count.
+  // Hold rather than persist an irreversible unresolved marker on append.
+  if(allReceived&&count===span&&row.batch?.scope!=="received"){
+   latestEvidenceUnavailable=true;latestInvalidSidecar=row.invalid;
+  }
+  if(!row.batch||row.error||row.invalid||row.missingExpected)incomplete=true;
+ }
+ return {reconciliationRequired:count!==span||incomplete||received!==s.receivedCloses,missingExpectedSidecars:missing,latestEvidenceUnavailable,latestInvalidSidecar};
 }
 async function readShard(bucket:ReportBucket,m:Manifest,i:number){
  const obj=await bucket.get(shardKey(m.summary.lastPublicationId!,i));const v=obj?await obj.json<unknown>():null;
@@ -137,16 +190,22 @@ async function readShard(bucket:ReportBucket,m:Manifest,i:number){
  * superseded by two verified generations are eligible for cleanup; never daily evidence. */
 export async function updateLongitudinalCheckpoint(bucket:ReportBucket,end:string,read:Reader):Promise<boolean>{
  try{
-  const {obj,manifest}=await checkpoint(bucket,read);
+  const {obj,manifest,lastArchive}=await checkpoint(bucket,read);
   const old=manifest?.summary;
-  if(old?.lastDate===end)return true;
+  const prior=manifest?await checkpointContinuity(bucket,manifest,read,lastArchive):{reconciliationRequired:false,missingExpectedSidecars:0,latestEvidenceUnavailable:false,latestInvalidSidecar:false};
+  if(prior.latestEvidenceUnavailable)return false;
+  if(old?.lastDate===end)return !prior.reconciliationRequired;
   const available=dates(end);
-  if(old?.lastDate&&old.lastDate<available[0])return false;
+  if(old?.lastDate&&(old.lastDate<available[0]||old.lastDate>end))return false;
   const needed=available.filter(d=>!old?.lastDate||d>old.lastDate);
-  const batches:Batch[]=[];let missing=manifest?.missing??0,invalid=manifest?.invalidSidecars??0;
-  for(let i=0;i<needed.length;i+=5){
-   const rows=await Promise.all(needed.slice(i,i+5).map(date=>loadDay(bucket,date,read)));
-   for(const row of rows){if(row.error)return false;if(row.invalid)invalid++;if(row.batch)batches.push(row.batch);else missing++;}
+  const batches:Batch[]=[];let missing=manifest?.missing??0,started=!!old?.lastDate,gap=false;
+  // Fail before writing any shard on an unavailable expected sidecar or
+  // a new interior gap. If the genuine late artifact later arrives, the
+  // unchanged earlier checkpoint can still append these dates in order.
+  for await(const row of loadDays(bucket,needed,read)){
+   if(row.error||row.invalid||row.missingExpected)return false;
+   if(row.batch){if(gap)return false;started=true;batches.push(row.batch);}
+   else{missing++;if(started)gap=true;}
   }
   const last=batches.at(-1);if(last?.date!==end)return false;
   // One source projection, then independent bounded shard transactions.
@@ -161,7 +220,12 @@ export async function updateLongitudinalCheckpoint(bucket:ReportBucket,end:strin
    if(i===0){Object.assign(aggregate,summary(l));}
    else for(const n of ["observedCount","changes","sampleExits","sampleReturns"] as const)aggregate[n]+=l[n];
   }
-  const m:Manifest={schema:2,summary:aggregate,missing,invalidSidecars:invalid,previous:old?.lastPublicationId??null};
+  // Pin at most the two existing derived generations when first detecting
+  // unresolved legacy continuity. Later healthy appends retain the same
+  // anchors and ordinary active/previous rotation, not unbounded history.
+  const legacyAnchors=prior.reconciliationRequired?(manifest?.legacyAnchors??[old?.lastPublicationId,manifest?.previous].filter((id):id is string=>!!id)):undefined;
+  const m:Manifest={schema:2,summary:aggregate,missing,invalidSidecars:manifest?.invalidSidecars??0,previous:old?.lastPublicationId??null,
+   continuity:prior.reconciliationRequired?"unresolved-legacy-v1":"verified-contiguous-v1",missingExpectedSidecars:prior.missingExpectedSidecars,legacyAnchors};
   const json=JSON.stringify(m);
   const saved=await bucket.put(CHECKPOINT,json,{onlyIf:obj?{etagMatches:obj.etag}:{etagDoesNotMatch:"*"}});
   if(!saved)return false;
@@ -172,7 +236,7 @@ export async function updateLongitudinalCheckpoint(bucket:ReportBucket,end:strin
   // Best effort: only remove a generation that was already previous to the
   // old active manifest, and is referenced by neither new generation.
   const superseded=manifest?.previous;
-  if(superseded&&superseded!==m.previous&&superseded!==last.publicationId){
+  if(superseded&&superseded!==m.previous&&superseded!==last.publicationId&&!m.legacyAnchors?.includes(superseded)){
    for(let i=0;i<SHARDS;i++)await bucket.delete(shardKey(superseded,i)).catch(()=>{});
   }
   return true;
@@ -199,27 +263,50 @@ export async function readLongitudinal(bucket:ReportBucket,read:Reader,id:string
  if(id!==null&&!validCve(id))throw Error("Invalid CVE");
  const end=madridDailyWindow(now).date;
  let meta:Summary,entry=null,complete=true,source:"checkpoint"|"archive-replay"="archive-replay",missing=0,invalid=0;
- let manifest:Manifest|undefined;
- try{manifest=(await checkpoint(bucket,read)).manifest;}
- catch{complete=false;}
+ let missingExpectedSidecars=0,continuityGaps=0,pendingCloses=0,reconciliationRequired=false;
+ let manifest:Manifest|undefined,lastArchive:DashboardData|undefined;
+ try{({manifest,lastArchive}=await checkpoint(bucket,read));}
+ catch{complete=false;reconciliationRequired=true;}
+ // A checkpoint from after this request's bounded observation window cannot
+ // certify the historical replay. Do not expose future observations as current.
+ if(manifest&&manifest.summary.lastDate!>end){complete=false;reconciliationRequired=true;}
  if(manifest&&manifest.summary.lastDate!<=end){
   try{
    if(id)entry=(await readShard(bucket,manifest,shardFor(id))).entries[id]??null;
-   meta=manifest.summary;source="checkpoint";missing=manifest.missing;invalid=manifest.invalidSidecars;
-   // If a newer canonical close exists, explicitly mark the retained state as incomplete.
+   const audit=await checkpointContinuity(bucket,manifest,read,lastArchive);
+   meta=manifest.summary;source="checkpoint";missing=manifest.missing;invalid=manifest.invalidSidecars+(audit.latestInvalidSidecar?1:0);
+   reconciliationRequired=audit.reconciliationRequired;missingExpectedSidecars=audit.missingExpectedSidecars;
+   continuityGaps=representedGaps(meta);complete=complete&&!reconciliationRequired&&!audit.latestEvidenceUnavailable;
+   // Retain the prior state whenever a newer canonical close has not yet
+   // been appended. Inspect only the bounded tail, never reconstruct dates
+   // older than the checkpoint or attribute absence to remediation.
    if(meta.lastDate!==end){
-    const window=dates(end);if(meta.lastDate!<window[0])complete=false;
-    else for(const date of window.filter(d=>d>meta.lastDate!)){if(await read(bucket,date)){complete=false;break;}}
+    const window=dates(end);
+    if(meta.lastDate!<window[0]){complete=false;reconciliationRequired=true;}
+    else{
+     let gap=0;
+     for await(const row of loadDays(bucket,window.filter(d=>d>meta.lastDate!),read)){
+      if(row.error||row.invalid||row.missingExpected)complete=false;
+      if(row.invalid)invalid++;
+      if(row.missingExpected)missingExpectedSidecars++;
+      if(row.batch){pendingCloses++;continuityGaps+=gap;gap=0;}
+      else gap++;
+     }
+     if(pendingCloses>0)complete=false;
+    }
    }
-  }catch{manifest=undefined;complete=false;}
+  }catch{manifest=undefined;complete=false;reconciliationRequired=true;}
  }
  if(!manifest||source!=="checkpoint"){
+  source="archive-replay";
   const r=await readProjection(bucket,end,read,now),l=r.ledger;
   meta=summary(l);entry=id?l.entries[id]??null:null;complete=complete&&r.complete;missing=r.missing;invalid=r.invalidSidecars;
+  missingExpectedSidecars=r.missingExpectedSidecars;continuityGaps=r.continuityGaps;pendingCloses=0;
  }
  return {schema:1,source,complete,firstDate:meta!.firstDate,lastDate:meta!.lastDate,
   observedCount:meta!.observedCount,sampleCloses:meta!.sampleCloses,receivedCloses:meta!.receivedCloses,
   changes:meta!.changes,sampleExits:meta!.sampleExits,sampleReturns:meta!.sampleReturns,missingInReplay:missing,
-  invalidSidecars:invalid,legacyCount:seed.count,legacyUpdatedAt:seed.source_updated_at,
+  invalidSidecars:invalid,missingExpectedSidecars,continuityGaps,pendingCloses,reconciliationRequired,
+  legacyCount:seed.count,legacyUpdatedAt:seed.source_updated_at,
   id,historical:id?historicalDate(id):null,entry};
 }
