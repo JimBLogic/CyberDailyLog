@@ -1,0 +1,470 @@
+{
+  "schema": "cyberdailylog-cti-integrity-candidate-v1",
+  "status": "LOCAL_CANDIDATE_PUBLIC_BASELINE_READBACK",
+  "baseline": {
+    "githubCommit": "7ce1d2352dcfe89c0a7456e0483c3e241f44c4c0",
+    "sitesVersion": 78,
+    "sitesSourceCommit": "1844e82d67f7857e5d5a1eb3fa0743a51c978acf"
+  },
+  "scope": {
+    "productionMutation": false,
+    "providerCollection": false,
+    "scheduleChanges": false,
+    "historicalArchiveRewritten": false,
+    "privateR2Inspected": false
+  },
+  "publicReadback": {
+    "checkedAt": "2027-01-01T14:51:03.987Z",
+    "date": "2027-01-01",
+    "publishedAt": "2027-01-01T04:00:37.975Z",
+    "lagSeconds": 37.975,
+    "dailyCoreComplete": true,
+    "optionalFailure": [
+      "hacker_news"
+    ],
+    "sampleCount": 160,
+    "epssAvailable": 107,
+    "epssUnavailable": 53,
+    "severity": {
+      "CRITICAL": 99,
+      "HIGH": 37,
+      "MEDIUM": 0,
+      "LOW": 0,
+      "UNKNOWN": 24
+    },
+    "currentSampleSha256": "fc98af409b8f8ca6677ca126762b5030a5d8798f5d68dac83d9d442f12fcd05b",
+    "frozenReceiptSha256": {
+      "health": "881f93c1f2cd8e4e0bef8f8acee54bddb50fd39bf9ed66f37ac5be276da80856",
+      "dashboard": "9e68b681d57bb5885b296782ce6be929361e2082bff751b3960b320dea203989",
+      "reliability": "f4a479b79951847904c348907a27ae4a4dbec9f5f84b8402f0fcec2973c76ba3",
+      "daily2027-01-01": "04b2cf25b9b79f0c7d965a704f9c062417e5cefde6600c0024fddf84b118b4ea"
+    },
+    "rollingReliability": {
+      "days": 28,
+      "onTime": 19,
+      "late": 5,
+      "notVerified": 4,
+      "streak": 2,
+      "untimed": 0
+    },
+    "archiveCompatibility": {
+      "confirmedDaysIn28DayCapture": 24,
+      "admitted": 24,
+      "sampleObservationsRecounted": 3840,
+      "thresholdAll": 5,
+      "byteIdenticalCurrentRows": true,
+      "extra30DayArchivesIndividuallyAdmitted": 2,
+      "totalAvailableArchivesIndividuallyAdmitted": 26,
+      "extraArchiveDates": [
+        "2026-12-03",
+        "2026-12-04"
+      ],
+      "combined30DayReplay": false,
+      "limits": "The frozen replay captured 28 days; its 24 rows versus the older cached 26 represent the capture truncation. Both earlier additional dates were checked separately, not merged into a new replay. No private R2 or historical rewrite."
+    },
+    "longitudinalExisting": {
+      "complete": false,
+      "observedCount": 7212,
+      "sampleCloses": 29,
+      "receivedCloses": 4,
+      "changes": 8543,
+      "sampleExits": 2847,
+      "sampleReturns": 11,
+      "continuityGaps": 4,
+      "reconciliationRequired": true,
+      "legacySeparateCount": 80525
+    },
+    "comparison": {
+      "entered": 79,
+      "left": 79,
+      "retained": 81,
+      "changedPriority": 18,
+      "changedEvidence": 66
+    }
+  },
+  "frozenReplay": {
+    "sourceSha256": {
+      "sites-daily.ts": "77a3f2134b4c6b0207f9b4d66b9459ce6aa64b4ab5d7334ee509f07f0163182c",
+      "sites-data.ts": "538726d884e14448388282ea8a73469f65f8316ed3ccb172bff05c4bf8d99272",
+      "native-reliability.ts": "3a04985a69c1c7847e525cbf6846e7a8d2ffa0c9d1c9371822bbf87aa6efa9c8"
+    },
+    "writes": 0,
+    "providerCalls": 0,
+    "source": "public archived JSON in in-memory read-only bucket, state stand-in from matching current archive; original and candidate native functions checked"
+  },
+  "localTestRuns": {
+    "nodeVersion": "24.24.0",
+    "dashboardTests": {
+      "passed": 381,
+      "failed": 0,
+      "skipped": 0
+    },
+    "pythonVersion": "3.12.16",
+    "pythonTests": {
+      "passed": 365,
+      "coveragePercent": 94.54
+    },
+    "referencePythonTests": 10,
+    "referenceSchedulerAndNodeTests": 27,
+    "nativeClosureRegression": {
+      "originalPass": 2,
+      "originalFail": 10,
+      "candidatePass": 12,
+      "calendarSubcases": 48
+    },
+    "validatedArtifact": true,
+    "typecheck": true,
+    "lint": true,
+    "dependencyAudits": {
+      "npmProduction": "0 reported vulnerabilities",
+      "pipPinnedRequirements": "No known vulnerabilities found"
+    },
+    "browser": {
+      "version": "Chrome for Testing 156.0.8078.4",
+      "localeNavigation": 32,
+      "scoreEvidence": 8,
+      "touch": 8,
+      "contrast": 8,
+      "moduleRecovery": 8,
+      "savedPublicSnapshot": 4,
+      "adversarialClose": 8,
+      "retainedPriorDocuments": 2,
+      "totalPassed": 78,
+      "failures": 0,
+      "skipped": 0,
+      "productionBrowserHit": false,
+      "fixtureWrites": 0,
+      "blockedOutbound": 0
+    },
+    "documentedTestsScope": "381 Node runtime tests on final source; 365 Python; separate independent 10 Python and 27 Node checks. Browser journeys repeated on final compiled artifact; counts not added across reruns."
+  },
+  "limits": [
+    "Read-only replay verifies internal consistency; not source authenticity or automatic scheduler attribution.",
+    "Legacy checkpoint receipts cannot retroactively attest earlier data.",
+    "No physical mobile device, private production R2 or v79 deployment tested.",
+    "Historical gaps remain four; no backfill or recovery claimed."
+  ],
+  "finalPublicReplay": {
+    "schema": "cdl-native-public-capture-replay-v1",
+    "checkedAt": "2027-01-01T15:04:02.382Z",
+    "day": "2027-01-01",
+    "scope": "public JSON captured at matching edition; simulated in-memory storage, not real R2",
+    "archivedDates": 26,
+    "absentDates": [
+      "2026-12-18",
+      "2026-12-19",
+      "2026-12-24",
+      "2026-12-25"
+    ],
+    "sampleRows": 4160,
+    "visibleRows": 160,
+    "visibleSampleSha256": "fc98af409b8f8ca6677ca126762b5030a5d8798f5d68dac83d9d442f12fcd05b",
+    "reliability": {
+      "counts": {
+        "on-time": 19,
+        "late": 5,
+        "untimed": 0,
+        "not-verified": 4
+      },
+      "streak": 2
+    },
+    "reads": 64,
+    "writes": 0,
+    "fixtureBytesUnchanged": true,
+    "inputs": {
+      "health.json": "e0ee5ad1740f6c221527828655e36ba77fce7117202b38780af91b63c238e937",
+      "dashboard.json": "9e68b681d57bb5885b296782ce6be929361e2082bff751b3960b320dea203989",
+      "reliability.json": "767326ebe9e20e294a2a5d1bfbc7d678b8d61ec754914727fb59c5f6c75cd4fe",
+      "daily/2026-12-03.json": "efed22d8ec215b804e403486fc82f7fa23de88673e73000ce4a00c2c74528ec7",
+      "daily/2026-12-04.json": "2014dba6ee2367a2e8edf5c20ec08ca0c6e410e966399476e1d51bb281018f46",
+      "daily/2026-12-05.json": "5c71f10cc63c3259a0b063d1e5fe4a5c80752769b1570df61bab35a28bb99821",
+      "daily/2026-12-06.json": "88dac9f9e5e1c1d4bb1b88659dae5b1b50bf2eeb90c3d5d81863bba8fab0e6b5",
+      "daily/2026-12-07.json": "625309eafb602103baaf7b954052589dbd35705722091a70867594e1ced7a7f8",
+      "daily/2026-12-08.json": "f78b3454b9ce2ac66dc89cfe880a6e503c1efbb9f95eaad4f31d923b40a235d7",
+      "daily/2026-12-09.json": "bc2cb0991d979ef80783e342893de95cda0233d34f0401b32c6e3ce237c2a48e",
+      "daily/2026-12-10.json": "f9bfe2b38e475147a49df3a1416f00021af61756b37a775c2a0803f358e112ea",
+      "daily/2026-12-11.json": "264b9c68441bf4f25bdd49edad7cff6d351332436ac7abd6e2b478bfe53be8bc",
+      "daily/2026-12-12.json": "692f6ee0cdf898ee3cd65089523ad0787a740393b08f4bbe4864046a5e47a2cc",
+      "daily/2026-12-13.json": "cd64e6dc49cd1fc047db6a0f6c0679dbcb1ad2d275444255a5f0bc3ab0d373aa",
+      "daily/2026-12-14.json": "7ebd0532478bbd94fe151baef9eed69fadbaba382d15d6ba1d244370b2eddc97",
+      "daily/2026-12-15.json": "54f883dd9808eab135278653378bf7af5a283efe849b87f9b97b22b04cc8b8a8",
+      "daily/2026-12-16.json": "82f77909b14d6ec40e31f69fd7ccc5a2298f927cfeb8c8486ff8c6cf665d7118",
+      "daily/2026-12-17.json": "05e127f60880ffa6e2824a135865e625dafd8e6a95c6274a349881abf10df2ba",
+      "daily/2026-12-18.json": "dc6163ea05debb1d3df0b309cfe79fa1bbc3a2ccfa7b665410fd203eb9d185ae",
+      "daily/2026-12-19.json": "dc6163ea05debb1d3df0b309cfe79fa1bbc3a2ccfa7b665410fd203eb9d185ae",
+      "daily/2026-12-20.json": "e4110690656013758d81fe7ca9cd0e039781ad6fe8bba56f34a6adb739bddec5",
+      "daily/2026-12-21.json": "717667d21ec0bfc2abdd1058df76a40fc98f71c7f4111549f42660a12c0474b2",
+      "daily/2026-12-22.json": "939bd8648a65496f97f24a3263d81130aa9a59b92decd745144827541ed1a452",
+      "daily/2026-12-23.json": "2745ed1d6e7a3c91b039a02540e232f6a5d4a4929bd9b65a3e13c8862a15bc3c",
+      "daily/2026-12-24.json": "dc6163ea05debb1d3df0b309cfe79fa1bbc3a2ccfa7b665410fd203eb9d185ae",
+      "daily/2026-12-25.json": "dc6163ea05debb1d3df0b309cfe79fa1bbc3a2ccfa7b665410fd203eb9d185ae",
+      "daily/2026-12-26.json": "9bbd53351e9ceb95087f9d91ac8d6ff7c5303caa940621fc058b5fea91adb0a3",
+      "daily/2026-12-27.json": "0ca49b69145b9231b47e5e09fefd814fb31417be96f51df1e651aa2ee0f1588f",
+      "daily/2026-12-28.json": "e969bb5ae0f4a35984a1d3a38e63eeec592dc3c8a036f464815e680fc092ab3a",
+      "daily/2026-12-29.json": "d2834e7f4717235bec40002c8048f859949955f98c674ce7fa123815083a6f89",
+      "daily/2026-12-30.json": "840767d871cfcdec323fda1edb42d6711a482db57b258dfc970b4799065a0728",
+      "daily/2026-12-31.json": "895f1e4039bfbdb7fa2021b09b4f99b937f803c240e6f8a03fd00f84131638d9",
+      "daily/2027-01-01.json": "04b2cf25b9b79f0c7d965a704f9c062417e5cefde6600c0024fddf84b118b4ea"
+    },
+    "sourceSha256": {
+      "sites-daily.ts": "77a3f2134b4c6b0207f9b4d66b9459ce6aa64b4ab5d7334ee509f07f0163182c",
+      "sites-data.ts": "ae28401aa6b00142750c760350b2e69a7433d207d20c225da2309ea0a0618bbc",
+      "native-reliability.ts": "3a04985a69c1c7847e525cbf6846e7a8d2ffa0c9d1c9371822bbf87aa6efa9c8",
+      "native-longitudinal-store.ts": "a1ed7ce17a593b080bf90324827e84bc70877831a75abe3065eac68e54dda9ff"
+    },
+    "independentPythonVerifier": {
+      "28DayObservationScores": 3840,
+      "distinctCveIds": 2554,
+      "kevObservations": 602,
+      "distinctKevIds": 97,
+      "csvValuesCompared": 1920,
+      "perCveChangeDetail": true,
+      "priorityKevDisagreements": 0
+    }
+  },
+  "checkpointSyntheticBenchmark": {
+    "schema": "cdl-synthetic-checkpoint-benchmark-v1",
+    "node": "v24.24.0",
+    "profiles": [
+      {
+        "dailyRows": 1000,
+        "dailyChurn": 210,
+        "syntheticObserved": 7090,
+        "totalShardBytes": 7803791,
+        "largestShardBytes": 489771,
+        "scope": "in-memory adapter; RSS includes fixture storage; actual Cloudflare latency, billing, memory and CPU budget not measured",
+        "steps": [
+          {
+            "label": "build-30-day-checkpoint",
+            "ms": 490.95,
+            "ops": {
+              "get": 48,
+              "head": 0,
+              "put": 17,
+              "delete": 0
+            },
+            "archiveReads": 30,
+            "rssBytes": 143130624
+          },
+          {
+            "label": "cold-summary",
+            "ms": 2.27,
+            "ops": {
+              "get": 2,
+              "head": 16,
+              "put": 0,
+              "delete": 0
+            },
+            "archiveReads": 1,
+            "rssBytes": 143392768
+          },
+          {
+            "label": "warm-detail",
+            "ms": 29.19,
+            "ops": {
+              "get": 3,
+              "head": 0,
+              "put": 0,
+              "delete": 0
+            },
+            "archiveReads": 1,
+            "rssBytes": 145096704
+          },
+          {
+            "label": "warm-summary",
+            "ms": 4.17,
+            "ops": {
+              "get": 2,
+              "head": 0,
+              "put": 0,
+              "delete": 0
+            },
+            "archiveReads": 1,
+            "rssBytes": 145883136
+          },
+          {
+            "label": "same-day-explicit-verify",
+            "ms": 268.34,
+            "ops": {
+              "get": 18,
+              "head": 0,
+              "put": 0,
+              "delete": 0
+            },
+            "archiveReads": 1,
+            "rssBytes": 142897152
+          }
+        ]
+      },
+      {
+        "dailyRows": 2000,
+        "dailyChurn": 1000,
+        "syntheticObserved": 31000,
+        "totalShardBytes": 15569140,
+        "largestShardBytes": 974995,
+        "scope": "in-memory adapter; RSS includes fixture storage; actual Cloudflare latency, billing, memory and CPU budget not measured",
+        "steps": [
+          {
+            "label": "build-30-day-checkpoint",
+            "ms": 832.16,
+            "ops": {
+              "get": 48,
+              "head": 0,
+              "put": 17,
+              "delete": 0
+            },
+            "archiveReads": 30,
+            "rssBytes": 279998464
+          },
+          {
+            "label": "cold-summary",
+            "ms": 2.57,
+            "ops": {
+              "get": 2,
+              "head": 16,
+              "put": 0,
+              "delete": 0
+            },
+            "archiveReads": 1,
+            "rssBytes": 280391680
+          },
+          {
+            "label": "warm-detail",
+            "ms": 34.85,
+            "ops": {
+              "get": 3,
+              "head": 0,
+              "put": 0,
+              "delete": 0
+            },
+            "archiveReads": 1,
+            "rssBytes": 281702400
+          },
+          {
+            "label": "warm-summary",
+            "ms": 4.33,
+            "ops": {
+              "get": 2,
+              "head": 0,
+              "put": 0,
+              "delete": 0
+            },
+            "archiveReads": 1,
+            "rssBytes": 281964544
+          },
+          {
+            "label": "same-day-explicit-verify",
+            "ms": 502.57,
+            "ops": {
+              "get": 18,
+              "head": 0,
+              "put": 0,
+              "delete": 0
+            },
+            "archiveReads": 1,
+            "rssBytes": 286134272
+          }
+        ]
+      },
+      {
+        "dailyRows": 5000,
+        "dailyChurn": 500,
+        "syntheticObserved": 19500,
+        "totalShardBytes": 22942071,
+        "largestShardBytes": 1444985,
+        "scope": "in-memory adapter; RSS includes fixture storage; actual Cloudflare latency, billing, memory and CPU budget not measured",
+        "steps": [
+          {
+            "label": "build-30-day-checkpoint",
+            "ms": 1267.07,
+            "ops": {
+              "get": 48,
+              "head": 0,
+              "put": 17,
+              "delete": 0
+            },
+            "archiveReads": 30,
+            "rssBytes": 384974848
+          },
+          {
+            "label": "cold-summary",
+            "ms": 5.91,
+            "ops": {
+              "get": 2,
+              "head": 16,
+              "put": 0,
+              "delete": 0
+            },
+            "archiveReads": 1,
+            "rssBytes": 386154496
+          },
+          {
+            "label": "warm-detail",
+            "ms": 38.45,
+            "ops": {
+              "get": 3,
+              "head": 0,
+              "put": 0,
+              "delete": 0
+            },
+            "archiveReads": 1,
+            "rssBytes": 388775936
+          },
+          {
+            "label": "warm-summary",
+            "ms": 5.5,
+            "ops": {
+              "get": 2,
+              "head": 0,
+              "put": 0,
+              "delete": 0
+            },
+            "archiveReads": 1,
+            "rssBytes": 390086656
+          },
+          {
+            "label": "same-day-explicit-verify",
+            "ms": 586.04,
+            "ops": {
+              "get": 18,
+              "head": 0,
+              "put": 0,
+              "delete": 0
+            },
+            "archiveReads": 1,
+            "rssBytes": 402288640
+          }
+        ]
+      }
+    ],
+    "networkRequests": 0
+  },
+  "baseGitTree": {
+    "gitHubTree": "34c0e35f1635d953d526bc5249137f30c7dae674",
+    "matchedArchiveBlobsAndModes": 751,
+    "expected": 751
+  },
+  "independentCleanRebuild": {
+    "candidate": 80,
+    "cleanRebuild": 80,
+    "exactMatches": 77,
+    "different": [
+      "server/index.js",
+      "server/ssr/vinext-server.json",
+      "server/vinext-server.json"
+    ],
+    "clientManifestSha256": "fc677ceed34016f36129838a669b5bd0650e6b5e4a3be399e1eea2a37a1e80f4",
+    "workerEntrySha256": "beadc657035f81136202e943ed5582a008af201d009728b9630ecd71fccc5173",
+    "normalizedFrameworkRandomOnly": true,
+    "normalizationScope": "Two generated prerender metadata values, one generated draft-mode random UUID and one generated build ID repeated in three explicit framework fields (values not recorded). Otherwise Worker entry byte-equivalent."
+  },
+  "clientCompatibility": {
+    "verifiedPublishedPredecessorPaths": 34,
+    "expectedPublishedPredecessorPaths": 34,
+    "retainedFiles": 11,
+    "retainedBytes": 759451,
+    "artifactFilesWithRetention": 91,
+    "manifestReport": "docs/client-retention-v79.json",
+    "candidateGraphManifestSha256": "fc677ceed34016f36129838a669b5bd0650e6b5e4a3be399e1eea2a37a1e80f4"
+  }
+}

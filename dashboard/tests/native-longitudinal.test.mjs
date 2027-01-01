@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
+import {webcrypto} from "node:crypto";
 import {readFileSync} from "node:fs";
 import test from "node:test";
 import ts from "typescript";
 import vm from "node:vm";
-const load=(path,require=()=>({}))=>{const ctx={exports:{},require,Date,Intl,TextEncoder};vm.runInNewContext(ts.transpileModule(readFileSync(new URL(path,import.meta.url),"utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,esModuleInterop:true}}).outputText,ctx);return ctx.exports;};
+const load=(path,require=()=>({}))=>{const ctx={exports:{},require,Date,Intl,TextEncoder,Uint8Array,crypto:webcrypto};vm.runInNewContext(ts.transpileModule(readFileSync(new URL(path,import.meta.url),"utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,esModuleInterop:true}}).outputText,ctx);return ctx.exports;};
 const daily=load("../lib/sites-daily.ts");
 const mod=load("../lib/native-longitudinal.ts",()=>daily);
 const seed=JSON.parse(readFileSync(new URL("../lib/historical-first-seen.json",import.meta.url)));

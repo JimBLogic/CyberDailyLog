@@ -3,6 +3,7 @@ import test from 'node:test';
 import {readFile,readdir} from 'node:fs/promises';
 import {resolve,sep} from 'node:path';
 import {Miniflare} from 'miniflare';
+import {madridDailyWindow} from '../lib/sites-daily.ts';
 const root=resolve(import.meta.dirname,'../dist/server');
 const modules=Object.fromEntries(await Promise.all((await readdir(root,{recursive:true})).filter(n=>n.endsWith('.js')).map(async n=>[n.split(sep).join('/'),{type:'esm',contents:await readFile(resolve(root,n),'utf8')}])));
 for (const scenario of ['healthy','slow-recovery','unavailable']) test(`native compiled Worker, R2 persistence and zero GitHub calls: ${scenario}`,{timeout:60000},async()=>{
@@ -99,6 +100,34 @@ for (const scenario of ['healthy','slow-recovery','unavailable']) test(`native c
     assert.equal(await(await bucket.get(archiveKey)).text(),published);
     assert.deepEqual(await snapshot(),unchanged,'read APIs must not repair or mutate storage');
     assert.equal(calls.length,beforeCalls,'no collector requests during regression reads');
+    // A genuine timing receipt cannot turn an impossible retained sample
+    // count into a currently usable CTI close. Exercise actual read APIs and
+    // bilingual SSR before restoring the original synthetic archive bytes.
+    const corrupted={...canonical,distribution:canonical.distribution.map(row=>row.key==='CRITICAL'?{...row,count:500}:row)};
+    await bucket.put(archiveKey,JSON.stringify(corrupted));
+    const corruptBefore=await snapshot(),corruptCalls=calls.length;
+    const badHealth=await(await mf.dispatchFetch('https://native.invalid/api/health')).json();
+    assert.equal(badHealth.status,'DEGRADED');assert.equal(badHealth.daily.coreComplete,false);
+    assert.equal(badHealth.daily.receiptValid,true);assert.equal(badHealth.daily.archiveIntegrity,'invalid');
+    const badDay=await mf.dispatchFetch('https://native.invalid/api/daily?date='+data.nativeDaily.date);
+    assert.equal(badDay.status,404);
+    const badDashboard=await(await mf.dispatchFetch('https://native.invalid/api/dashboard')).json();
+    assert.equal(badDashboard.nativeDaily.coreComplete,false);
+    assert.equal(badDashboard.generatedAt,data.generatedAt);
+    assert.equal(badDashboard.nativeRuntime.historyReadComplete,false);
+    assert.ok(!badDashboard.history.some(row=>row.date===data.nativeDaily.date));
+    for(const language of ['en','es']){
+     const page=await(await mf.dispatchFetch('https://native.invalid/?lang='+language,{headers:{accept:'text/html'}})).text();
+     assert.match(page,/data-brief-close="unverified"/);
+     assert.match(page,/data-brief-timing="unknown"/);
+     assert.doesNotMatch(page,/data-brief-close="verified"/);
+    }
+    assert.deepEqual(await snapshot(),corruptBefore,'read APIs cannot repair corrupt archive');
+    assert.equal(calls.length,corruptCalls,'no provider requests while inspecting corruption');
+    await bucket.put(archiveKey,published);
+    const restored=await(await mf.dispatchFetch('https://native.invalid/api/health')).json();
+    assert.equal(restored.daily.coreComplete,true);assert.equal(restored.daily.archiveIntegrity,'valid');
+    assert.equal(await(await bucket.get(archiveKey)).text(),published);
    }
    // Seed two dated synthetic archives like the detected 04/12 and 09/12 discrepancies,
    // deliberately retaining the wrong nested history. Keep this regression relative to wall time.
@@ -108,11 +137,24 @@ for (const scenario of ['healthy','slow-recovery','unavailable']) test(`native c
    const fakeRows=days.map((date,index)=>({date,assessed:160,aboveThreshold:index===0?28:index===1?27:99,immediateAttention:25,critical:135,high:1,degraded:false}));
    const keys=[];
    for(const date of days.slice(0,2)) {
-    const generatedAt=date+'T05:10:00.000Z',scheduledFor=date+'T05:00:00.000Z',deadlineAt=date+'T06:00:00.000Z';
+    const {scheduledFor,deadlineAt}=madridDailyWindow(Date.parse(date+'T12:00:00Z'));
+    const generatedAt=new Date(Date.parse(scheduledFor)+10*60000).toISOString();
     const id='synthetic-'+date;
-    const evidence={...previousRaw.data,generatedAt,assessed:160,aboveThreshold:25,immediateAttentionCount:25,history:fakeRows,
+    // Exact 160-row source sample: 135 Critical, 1 High, 24 Unknown;
+    // only 25 known-exploited rows exceed the review threshold. The nested
+    // historical counts above intentionally remain wrong, not these counts.
+    const vulnerabilities=Array.from({length:160},(_,i)=>({
+     ...previousRaw.data.vulnerabilities[0],id:`CVE-2026-${200000+i}`,
+     severity:i<135?'CRITICAL':i===135?'HIGH':'UNKNOWN',
+     cvssScore:i<135?9.8:i===135?8.2:null,cvssVersion:i<136?'3.1':null,cvssVector:null,
+     priorityScore:i<25?7.5:i<135?2.5:i===135?1.8:0.5,
+     cisaKev:i<25,knownExploited:i<25,knownRansomwareUse:false,
+     epssScore:null,epssPercentile:null,publishedAt:generatedAt,
+    }));
+    const evidence={...previousRaw.data,generatedAt,assessed:vulnerabilities.length,aboveThreshold:25,immediateAttentionCount:25,vulnerabilities,history:fakeRows,
       nativeRuntime:{...previousRaw.data.nativeRuntime,longitudinalProjection:undefined,longitudinalProofVersion:undefined,longitudinalProof:undefined},
-      distribution:previousRaw.data.distribution.map(row=>({...row,count:row.key==='CRITICAL'?135:row.key==='HIGH'?1:row.key==='UNKNOWN'?24:0})),
+      sourceHealth:previousRaw.data.sourceHealth.map(row=>row.source==='official_cisa_backup'?{...row,itemsReceived:25,itemsAccepted:25}:row.source==='official_nvd_backup'?{...row,itemsReceived:160,itemsAccepted:160}:row),
+      distribution:previousRaw.data.distribution.map(row=>({...row,count:vulnerabilities.filter(v=>v.severity===row.key).length})),
       nativeDaily:{...previousRaw.data.nativeDaily,date,scheduledFor,deadlineAt,status:'complete',coreComplete:true,publishedAt:generatedAt,publicationId:id,
        attempts:[{run_id:id,trigger:'http',started_at:scheduledFor,finished_at:generatedAt,outcome:'published',recovered_from:null,publication_id:id}]}};
     const key='cyberdailylog/native/daily/'+date+'.json';await bucket.put(key,JSON.stringify(evidence));keys.push(key);

@@ -353,7 +353,9 @@ test("promoted marker temporarily loses latest sidecar, blocks writes, and resum
   assert.equal(b.writes,writes,corruption);
   assert.deepEqual(b.objects.get(checkpoint),manifest,"temporary loss must not persist a legacy marker");
   b.objects.set(key,saved);
-  assert.deepEqual(await projection(b,read,other,a.date),healthy);
+  const restored=await projection(b,read,other,a.date);
+  assert.ok(Number.isFinite(Date.parse(restored.checkpointIntegrityCheckedAt)));
+  assert.deepEqual({...restored,checkpointIntegrityCheckedAt:healthy.checkpointIntegrityCheckedAt},healthy);
   assert.equal(await store.updateLongitudinalCheckpoint(b,a.date,read),true);
   assert.equal(b.writes,writes,"restoration must not rewrite authoritative evidence");
  }
@@ -395,7 +397,9 @@ test("short contiguous all-received legacy checkpoint cannot freeze temporary la
   assert.equal(b.writes,writes,corruption);
   assert.deepEqual(b.objects.get(checkpoint),manifest,"temporary loss must not persist a legacy marker");
   b.objects.set(key,saved);
-  assert.deepEqual(await projection(b,read,other,last.date),healthy);
+  const restored=await projection(b,read,other,last.date);
+  assert.ok(Number.isFinite(Date.parse(restored.checkpointIntegrityCheckedAt)));
+  assert.deepEqual({...restored,checkpointIntegrityCheckedAt:healthy.checkpointIntegrityCheckedAt},healthy);
   assert.equal(await store.updateLongitudinalCheckpoint(b,last.date,read),true);
   assert.equal(b.writes,writes,corruption);
  }
@@ -409,4 +413,237 @@ test("short contiguous all-received legacy checkpoint cannot freeze temporary la
  const final=JSON.parse(b.objects.get(checkpoint).value);
  assert.equal(final.continuity,"verified-contiguous-v1");
  assert.equal(final.legacyAnchors,undefined);
+});
+
+test("committed checkpoint: missing and corrupt shards cannot certify aggregate or detail",async()=>{
+ const b=bucket(),files=new Map,read=reader(files),a=batch("2026-12-01");
+ await record(b,files,a);
+ assert.equal(await store.updateLongitudinalCheckpoint(b,a.date,read),true);
+ assert.equal((await projection(b,read,null,a.date)).complete,true);
+ const key=prefix+"checkpoint/"+a.publicationId+"/"+store.shardFor(id)+".json";
+ const original=b.objects.get(key);
+ assert.ok(original);
+ const bad=JSON.parse(original.value);bad.entries[id].cvss.value.score=0;
+ // Same structure, counters, shard and publication id: only content differs.
+ b.objects.set(key,{...original,value:JSON.stringify(bad)});
+ const corrupted=await projection(b,read,id,a.date);
+ assert.equal(corrupted.complete,false,"structurally valid tampering cannot certify the detail");
+ assert.notEqual(corrupted.entry?.cvss?.value?.score,0);
+ assert.equal((await projection(b,read,null,a.date)).complete,false,"aggregate must not certify corrupt generation");
+ b.objects.delete(key);
+ assert.equal((await projection(b,read,null,a.date)).complete,false,"aggregate must not certify a missing shard");
+ assert.equal(await store.updateLongitudinalCheckpoint(b,a.date,read),false,"same generation is not verified by date identity alone");
+ b.objects.set(key,original);
+ assert.equal((await projection(b,read,id,a.date)).complete,true);
+});
+
+test("checkpoint receipt aggregate rejects a forged but structurally valid manifest total",async()=>{
+ const b=bucket(),files=new Map,read=reader(files),a=batch("2026-12-01");
+ await record(b,files,a);
+ assert.equal(await store.updateLongitudinalCheckpoint(b,a.date,read),true);
+ const original=b.objects.get(checkpoint);const m=JSON.parse(original.value);
+ m.summary.observedCount+=1;
+ b.objects.set(checkpoint,{...original,value:JSON.stringify(m)});
+ const report=await projection(b,read,null,a.date);
+ assert.equal(report.complete,false);
+ assert.equal(report.observedCount,1,"fallback shows only independently replayed count");
+ b.objects.set(checkpoint,original);
+ assert.equal((await projection(b,read,null,a.date)).complete,true);
+});
+
+test("R2 HEAD receipt witness is bounded, dated, and never substitutes for the selected shard digest",async()=>{
+ const b=bucket(),files=new Map,read=reader(files),a=batch("2026-12-01");
+ let heads=0;
+ b.head=async key=>{heads++;const value=b.objects.get(key);return value?{etag:value.etag,size:Buffer.byteLength(value.value)}:null;};
+ await record(b,files,a);
+ assert.equal(await store.updateLongitudinalCheckpoint(b,a.date,read),true);
+ const original=Date.now;
+ let clock=Date.parse("2026-12-01T10:00:00Z");
+ Date.now=()=>clock;
+ try{
+  const fresh=await projection(b,read,null,a.date);
+  assert.equal(fresh.checkpointIntegrity,"verified-receipts");
+  assert.equal(fresh.checkpointIntegrityBasis,"bounded-replay");
+  assert.equal(fresh.checkpointIntegrityScope,"metadata");
+  assert.equal(fresh.checkpointDetailDigestVerified,false);
+  assert.equal(fresh.checkpointIntegrityCheckedAt,new Date(clock).toISOString());
+  assert.equal(heads,store.SHARDS);
+  clock+=15_000;
+  const cached=await projection(b,read,id,a.date);
+  assert.equal(cached.checkpointDetailDigestVerified,true);
+  assert.equal(cached.checkpointIntegrityCheckedAt,fresh.checkpointIntegrityCheckedAt);
+  assert.equal(heads,store.SHARDS,"detail uses the same bounded all-shard metadata witness");
+  const key=prefix+"checkpoint/"+a.publicationId+"/"+store.shardFor(id)+".json";
+  const saved=b.objects.get(key);
+  // Simulate content alteration with preserved metadata even in an adapter;
+  // selected detail must hash the body regardless of warm HEAD witness.
+  b.objects.set(key,{...saved,value:saved.value.replace('"score":7.5','"score":1.5')});
+  assert.equal((await projection(b,read,id,a.date)).checkpointIntegrity,"unavailable");
+  b.objects.set(key,saved);
+  const repaired=await projection(b,read,null,a.date);
+  assert.equal(repaired.complete,true);
+  assert.equal(heads,store.SHARDS*2,"bad detail invalidates cached metadata witness");
+  b.objects.delete(key);
+  const withinTtl=await projection(b,read,null,a.date);
+  assert.equal(withinTtl.checkpointIntegrityCheckedAt,repaired.checkpointIntegrityCheckedAt);
+  clock-=1; // wall clock moves backwards: do not extend stale positive witness
+  const reversed=await projection(b,read,null,a.date);
+  assert.equal(reversed.complete,false);
+  assert.equal(reversed.checkpointIntegrity,"unavailable");
+  b.objects.set(key,saved);
+  const recached=await projection(b,read,null,a.date);
+  assert.equal(recached.complete,true);
+  b.objects.delete(key);
+  clock+=30_001;
+  const expired=await projection(b,read,null,a.date);
+  assert.equal(expired.complete,false);
+  assert.equal(expired.checkpointIntegrity,"unavailable");
+  assert.ok(heads>store.SHARDS*2);
+ }finally{Date.now=original;}
+});
+
+test("partially declared, unsupported, reordered or malformed checkpoint receipts never fall back to legacy",async t=>{
+ const variants=[
+  ["unsupported version",m=>m.shardProofVersion=2],
+  ["missing proof declaration",m=>delete m.shardProofVersion],
+  ["missing receipts",m=>delete m.shardReceipts],
+  ["wrong inheritance",m=>m.shardProofBasis="untrusted"],
+  ["duplicate indices",m=>m.shardReceipts[0].index=1],
+  ["malformed hash",m=>m.shardReceipts[0].digest="0".repeat(63)],
+  ["negative size",m=>m.shardReceipts[0].byteLength=-1],
+  ["empty etag",m=>m.shardReceipts[0].etag=""],
+  ["changed count",m=>m.shardReceipts[0].changes+=1],
+ ];
+ for(const [name,mutate] of variants)await t.test(name,async()=>{
+  const b=bucket(),files=new Map,read=reader(files),a=batch("2026-12-01");
+  await record(b,files,a);
+  assert.equal(await store.updateLongitudinalCheckpoint(b,a.date,read),true);
+  const previous=b.objects.get(checkpoint),m=JSON.parse(previous.value);mutate(m);
+  b.objects.set(checkpoint,{...previous,value:JSON.stringify(m)});
+  const report=await projection(b,read,null,a.date);
+  assert.equal(report.complete,false);
+  assert.equal(report.checkpointIntegrity,"unavailable");
+  const unchanged=bytes(b),writes=b.writes;
+  assert.equal(await store.updateLongitudinalCheckpoint(b,a.date,read),false);
+  assert.equal(bytes(b),unchanged);assert.equal(b.writes,writes);
+ });
+});
+
+test("legacy derived generation stays explicitly uncommitted; new receipts protect bytes without retroactive proof",async()=>{
+ const b=bucket(),files=new Map,read=reader(files),a=batch("2026-12-01"),next=batch("2026-12-02");
+ await legacyCheckpoint(b,files,[a],29);
+ const legacy=await projection(b,read,id,a.date);
+ assert.equal(legacy.checkpointIntegrity,"legacy-uncommitted");
+ assert.equal(legacy.checkpointIntegrityScope,"legacy-presence");
+ assert.equal(legacy.checkpointDetailDigestVerified,false);
+ await record(b,files,next);
+ assert.equal(await store.updateLongitudinalCheckpoint(b,next.date,read),true);
+ const result=await projection(b,read,id,next.date);
+ assert.equal(result.checkpointIntegrity,"verified-receipts");
+ assert.equal(result.checkpointIntegrityBasis,"legacy-derived");
+ assert.equal(result.checkpointDetailDigestVerified,true);
+ const key=prefix+"checkpoint/"+next.publicationId+"/"+store.shardFor(id)+".json";
+ const untouched=b.objects.get(checkpoint),saved=b.objects.get(key);
+ b.objects.delete(key);
+ const missing=await projection(b,read,null,next.date);
+ assert.equal(missing.complete,false);assert.equal(missing.checkpointIntegrity,"unavailable");
+ const third=batch("2026-12-03");await record(b,files,third);
+ const unchanged=bytes(b),writes=b.writes;
+ assert.equal(await store.updateLongitudinalCheckpoint(b,third.date,read),false);
+ assert.deepEqual(b.objects.get(checkpoint),untouched);
+ assert.equal(bytes(b),unchanged);assert.equal(b.writes,writes);
+ b.objects.set(key,saved);
+ assert.equal(await store.updateLongitudinalCheckpoint(b,third.date,read),true);
+ const newGeneration=await projection(b,read,id,third.date);
+ assert.equal(newGeneration.checkpointIntegrityBasis,"legacy-derived");
+ assert.equal(newGeneration.entry.observations,3);
+});
+
+test("legacy shard impossible points/events cannot be certified or laundered into a new receipt",async t=>{
+ const variants=[
+  ["CVSS above range",e=>e.cvss.value.score=11],
+  ["CVSS null instead of finite",e=>e.cvss.value.score=null],
+  ["EPSS above range",e=>e.epss.value=999],
+  ["KEV nonboolean",e=>e.kev.value="yes"],
+  ["withdrawal nonboolean",e=>e.withdrawn.value=1],
+  ["point outside observation span",e=>e.epss.date="2026-11-30"],
+  ["unknown event",e=>e.events[0].kind="resolved"],
+  ["future event",e=>e.events[0].date="2026-12-03"],
+  ["invalid event score",e=>{e.events[0].kind="cvss-changed";e.events[0].before=7;e.events[0].after=11;}],
+ ];
+ for(const [name,mutate] of variants)await t.test(name,async()=>{
+  const b=bucket(),files=new Map,read=reader(files),a=batch("2026-12-01"),next=batch("2026-12-02");
+  await legacyCheckpoint(b,files,[a],29);
+  const key=prefix+"checkpoint/"+a.publicationId+"/"+store.shardFor(id)+".json";
+  const old=b.objects.get(key),shard=JSON.parse(old.value);mutate(shard.entries[id]);
+  b.objects.set(key,{...old,value:JSON.stringify(shard)});
+  const detail=await projection(b,read,id,a.date);
+  assert.equal(detail.complete,false);
+  assert.equal(detail.checkpointIntegrity,"unavailable");
+  await record(b,files,next);
+  const unchanged=bytes(b),writes=b.writes;
+  assert.equal(await store.updateLongitudinalCheckpoint(b,next.date,read),false);
+  assert.equal(bytes(b),unchanged);assert.equal(b.writes,writes);
+ });
+});
+
+test("same-day future publication cannot enter current replay or checkpoint until its timestamp is reached",async()=>{
+ const b=bucket(),files=new Map,read=reader(files),a=batch("2026-12-01");
+ await record(b,files,a);
+ const archive=files.get(a.date);
+ archive.nativeDaily.publishedAt=a.date+"T10:05:00Z";
+ const future=await projection(b,read,id,a.date);
+ assert.equal(future.complete,false);
+ assert.equal(future.entry,null);
+ assert.equal(future.sampleCloses,0);
+ assert.equal(await store.updateLongitudinalCheckpoint(b,a.date,read),true,"synthetic invalid clocked receipt exists in storage");
+ const held=await projection(b,read,id,a.date);
+ assert.equal(held.complete,false);
+ assert.equal(held.entry,null);
+ assert.equal(held.checkpointIntegrity,"unavailable");
+ const unchanged=bytes(b),writes=b.writes;
+ const observed=await store.readLongitudinal(b,read,id,now(a.date)+6*60_000);
+ assert.equal(observed.complete,true);
+ assert.equal(observed.entry.cvss.value.score,7.5);
+ assert.equal(observed.checkpointDetailDigestVerified,true);
+ assert.equal(bytes(b),unchanged);assert.equal(b.writes,writes);
+});
+
+test("bounded replay rejects a duplicate publication identity on another calendar day",async()=>{
+ const b=bucket(),files=new Map,read=reader(files),a=batch("2026-12-01");
+ const repeated={...batch("2026-12-02",[row({id:other})]),publicationId:a.publicationId};
+ await record(b,files,a);await record(b,files,repeated);
+ const aggregate=await projection(b,read,null,repeated.date);
+ assert.equal(aggregate.complete,false);
+ assert.equal(aggregate.reconciliationRequired,true);
+ assert.equal(aggregate.sampleCloses,1);
+ assert.equal(aggregate.receivedCloses,1);
+ assert.equal(aggregate.observedCount,1);
+ assert.equal(aggregate.lastDate,a.date);
+ const unrelated=await projection(b,read,other,repeated.date);
+ assert.equal(unrelated.entry,null,"duplicate later publication cannot add another observation");
+ const unchanged=bytes(b),writes=b.writes;
+ assert.equal(await store.updateLongitudinalCheckpoint(b,repeated.date,read),false);
+ assert.equal(bytes(b),unchanged);assert.equal(b.writes,writes);
+});
+
+test("checkpoint tail rejects reuse of its last publication identity or any earlier tail identity before staging",async t=>{
+ for(const reuse of ["checkpoint","tail"])await t.test(reuse,async()=>{
+  const b=bucket(),files=new Map,read=reader(files),a=batch("2026-12-01");
+  const middle=batch("2026-12-02");
+  const repeated={...batch(reuse==="checkpoint"?"2026-12-02":"2026-12-03",[row({id:other})]),publicationId:reuse==="checkpoint"?a.publicationId:middle.publicationId};
+  await record(b,files,a);
+  assert.equal(await store.updateLongitudinalCheckpoint(b,a.date,read),true);
+  if(reuse==="tail")await record(b,files,middle);
+  await record(b,files,repeated);
+  const projectionBefore=await projection(b,read,other,repeated.date);
+  assert.equal(projectionBefore.complete,false);
+  assert.equal(projectionBefore.reconciliationRequired,true);
+  assert.equal(projectionBefore.pendingCloses,reuse==="tail"?1:0);
+  assert.equal(projectionBefore.lastDate,a.date);
+  assert.equal(projectionBefore.entry,null);
+  const unchanged=bytes(b),writes=b.writes;
+  assert.equal(await store.updateLongitudinalCheckpoint(b,repeated.date,read),false);
+  assert.equal(bytes(b),unchanged);assert.equal(b.writes,writes);
+ });
 });

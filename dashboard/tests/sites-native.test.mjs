@@ -109,9 +109,10 @@ test('a readable complete archive reconciles a crash before the latest-state wri
  assert.equal(second.nativeDaily.publicationId,id);assert.equal(second.nativeDaily.attempts.at(-1).outcome,'published');
  assert.equal(retryCollections,0);assert.equal(b.objects.get(key).value,original);assert.equal(second.nativeRuntime.storage,'persistent');
 });
-test('an unreadable archive fails closed without turning a valid source response into an HTTP exception',async()=>{
+test('an unreadable archive fails closed before contacting upstream and does not create a close',async()=>{
  const b=bucket(),get=b.get;b.get=async k=>{if(k.includes('/daily/'))throw Error('storage failure');return get(k)};
- const data=await refresh({bucket:b,collect:async()=>result,now:()=>now});assert.equal(data.nativeRuntime.storage,'unavailable');assert.equal(data.vulnerabilities.length,1);assert.equal(data.nativeDaily,undefined);
+ let collects=0;const data=await refresh({bucket:b,collect:async()=>{collects++;return result},now:()=>now});
+ assert.equal(collects,0);assert.equal(data.nativeRuntime.storage,'unavailable');assert.equal(data.vulnerabilities.length,0);assert.equal(data.nativeDaily,undefined);
 });
 test('health reads do not collect and reject a corrupt archive completeness claim',async()=>{
  const b=bucket();await refresh({bucket:b,collect:async()=>result,now:()=>now});
@@ -381,4 +382,276 @@ test('explicit timing verification scans archives without source collection or s
  reads=0;const warmed=await context.exports.readPersistedDashboard({bucket:b,now:()=>newDay+3000,includeComparison:false});
  assert.equal(reads,1);assert.equal(warmed.nativeRuntime.historySource,"canonical-archives-v2");
  assert.deepEqual(new Map([...b.objects].map(([k,v])=>[k,v.value])),before);
+});
+
+// A v2 derived history index is an optimization, not authority to
+// permanently certify old absences or normalize corrupt counts.
+async function indexedGapFixture(){
+ const b=bucket(),late=bucket(),stateKey='cyberdailylog/native/state-v1.json';
+ const first=now,mid=now+86400000,end=now+2*86400000;
+ const collectAt=time=>async()=>({...result,generatedAt:new Date(time).toISOString()});
+ await refresh({bucket:b,collect:collectAt(first),now:()=>first});
+ await refresh({bucket:late,collect:collectAt(mid),now:()=>mid});
+ await refresh({bucket:b,collect:collectAt(end),now:()=>end});
+ const lateKey='cyberdailylog/native/daily/2026-11-07.json';
+ return {b,late,lateKey,stateKey,end};
+}
+function snapshotBytes(b){return JSON.stringify([...b.objects.entries()]);}
+function trackHistoryReads(b){let reads=0;const get=b.get;b.get=async k=>{if(k.includes('/daily/'))reads++;return get(k)};return {get count(){return reads;},reset(){reads=0;}};}
+
+test('explicit v2 history audit discovers genuine late archive, coalesces repeated reads, and never rewrites storage',async()=>{
+ const {b,late,lateKey,end}=await indexedGapFixture();
+ const reads=trackHistoryReads(b),read=options=>context.exports.readPersistedDashboard({bucket:b,now:()=>end+1000,includeComparison:false,...options});
+ const prior=await read({});
+ assert.equal(prior.nativeRuntime.historySource,'canonical-archives-v2');
+ assert.equal(JSON.stringify(prior.history.map(row=>row.date)),JSON.stringify(['2026-11-06','2026-11-08']));
+ assert.equal(reads.count,1,'ordinary valid cached index remains inexpensive');
+ // Model a genuine previously retained immutable receipt becoming available;
+ // no application read writes it or manufactures an observation for that date.
+ b.objects.set(lateKey,late.objects.get(lateKey));
+ const before=snapshotBytes(b);
+ reads.reset();const verified=await read({verifyTiming:true});
+ assert.equal(reads.count,30,'explicit audit visits exactly the date-bounded archive window');
+ assert.equal(JSON.stringify(verified.history.map(row=>row.date)),JSON.stringify(['2026-11-06','2026-11-07','2026-11-08']));
+ assert.equal(verified.nativeRuntime.historyReadComplete,true);
+ reads.reset();assert.equal((await read({verifyTiming:true})).history.length,3);assert.equal(reads.count,1);
+ reads.reset();assert.equal((await read({})).history.length,3);assert.equal(reads.count,1,'same isolate uses the verified warm index');
+ assert.equal(snapshotBytes(b),before);
+});
+
+test('malformed cached v2 index is replayed rather than deduplicated or silently trusted',async()=>{
+ const {b,stateKey,end}=await indexedGapFixture();
+ const baseline=JSON.parse(b.objects.get(stateKey).value);
+ const original=JSON.stringify(baseline.data.history);
+ for(const tamper of [
+   points=>points.push({...points[0]}),
+   points=>{points[0].critical=points[0].assessed+1;},
+   points=>{points[0].closure.publicationId=points[1].closure.publicationId;},
+   points=>{delete points[0].closure;},
+   points=>{points[0].date='2026-01-01';},
+   points=>{points[0].immediateAttention=points[0].aboveThreshold+1;},
+ ]){
+   const copy=bucket();for(const [k,v] of b.objects)copy.objects.set(k,{...v});
+   const corrupt=JSON.parse(JSON.stringify(baseline));tamper(corrupt.data.history);
+   copy.objects.set(stateKey,{...copy.objects.get(stateKey),value:JSON.stringify(corrupt)});
+   const before=snapshotBytes(copy),reads=trackHistoryReads(copy);
+   const restored=await context.exports.readPersistedDashboard({bucket:copy,now:()=>end+1000,includeComparison:false});
+   assert.equal(restored.nativeRuntime.historyReadComplete,true);
+   assert.equal(JSON.stringify(restored.history),original,'a derived cache is never a substitute for conflicting sources');
+   assert.equal(reads.count,30);assert.equal(snapshotBytes(copy),before);
+ }
+});
+
+test('an explicit timing audit detects structurally plausible cached count drift and does not change archive bytes',async()=>{
+ const {b,stateKey,end}=await indexedGapFixture();
+ const state=JSON.parse(b.objects.get(stateKey).value);
+ // The previous point remains structurally valid but not equal to the genuine archive.
+ state.data.history[0].aboveThreshold=0;state.data.history[0].immediateAttention=0;
+ b.objects.set(stateKey,{...b.objects.get(stateKey),value:JSON.stringify(state)});
+ const reads=trackHistoryReads(b),before=snapshotBytes(b);
+ const read=options=>context.exports.readPersistedDashboard({bucket:b,now:()=>end+1000,includeComparison:false,...options});
+ assert.equal((await read({})).history[0].aboveThreshold,0,'ordinary read is not a continuous whole-history audit');
+ assert.equal(reads.count,1);reads.reset();
+ assert.equal((await read({verifyTiming:true})).history[0].aboveThreshold,1);
+ assert.equal(reads.count,30);assert.equal(snapshotBytes(b),before);
+});
+
+test('an archived receipt reused across dates cannot create two independent confirmed history points',async()=>{
+ const {b,late,lateKey,end}=await indexedGapFixture();
+ const first=JSON.parse(b.objects.get('cyberdailylog/native/daily/2026-11-06.json').value);
+ const duplicate=JSON.parse(late.objects.get(lateKey).value);
+ duplicate.nativeDaily.publicationId=first.nativeDaily.publicationId;
+ duplicate.nativeDaily.attempts[0].publication_id=first.nativeDaily.publicationId;
+ b.objects.set(lateKey,{...late.objects.get(lateKey),value:JSON.stringify(duplicate)});
+ const before=snapshotBytes(b);
+ const verified=await context.exports.readPersistedDashboard({bucket:b,now:()=>end+1000,includeComparison:false,verifyTiming:true});
+ assert.equal(verified.nativeRuntime.historyReadComplete,false);
+ assert.equal(JSON.stringify(verified.history.map(row=>row.date)),JSON.stringify(['2026-11-08']));
+ assert.equal(snapshotBytes(b),before);
+});
+
+test('an incomplete explicit audit remains incomplete on warm ordinary reads without repeated scans',async()=>{
+ const {b,end}=await indexedGapFixture();
+ const damaged='cyberdailylog/native/daily/2026-11-06.json';
+ b.objects.set(damaged,{...b.objects.get(damaged),value:'invalid stored receipt'});
+ const reads=trackHistoryReads(b),before=snapshotBytes(b);
+ const read=options=>context.exports.readPersistedDashboard({bucket:b,now:()=>end+1000,includeComparison:false,...options});
+ const checked=await read({verifyTiming:true});assert.equal(checked.nativeRuntime.historyReadComplete,false);
+ assert.equal(checked.history.some(row=>row.date==='2026-11-06'),false);assert.equal(reads.count,30);reads.reset();
+ const ordinary=await read({});assert.equal(ordinary.nativeRuntime.historyReadComplete,false);
+ assert.equal(ordinary.history.some(row=>row.date==='2026-11-06'),false);assert.equal(reads.count,1);
+ assert.equal(snapshotBytes(b),before);
+});
+
+test('an invalid existing canonical archive is preserved and an eligible updater never contacts providers to replace it',async()=>{
+ const b=bucket(),stateKey='cyberdailylog/native/state-v1.json',key='cyberdailylog/native/daily/2026-11-06.json';
+ await refresh({bucket:b,collect:async()=>result,now:()=>now});
+ const bad=JSON.parse(b.objects.get(key).value);bad.distribution.find(row=>row.key==='CRITICAL').count=99;
+ b.objects.set(key,{...b.objects.get(key),value:JSON.stringify(bad)});
+ const before=snapshotBytes(b);let collects=0;
+ const data=await refresh({bucket:b,collect:async()=>{collects++;return result},now:()=>now+16*60_000});
+ assert.equal(collects,0);assert.equal(data.nativeDaily.coreComplete,false);
+ assert.equal(data.nativeRuntime.storage,'unavailable');assert.equal(data.generatedAt,result.generatedAt);
+ assert.equal(snapshotBytes(b),before);assert.ok(b.objects.has(stateKey));
+});
+
+test('equivalent timestamp spellings retain the exact Madrid policy meaning in archive, health and dashboard',async()=>{
+ const b=bucket(),key='cyberdailylog/native/daily/2026-11-06.json';
+ await refresh({bucket:b,collect:async()=>result,now:()=>now});
+ const data=JSON.parse(b.objects.get(key).value);
+ data.nativeDaily.scheduledFor='2026-11-06T05:00:00+01:00';
+ data.nativeDaily.deadlineAt='2026-11-06T06:00:00+01:00';
+ b.objects.set(key,{...b.objects.get(key),value:JSON.stringify(data)});
+ assert.equal((await context.exports.readDailyArchive(b,'2026-11-06')).nativeDaily.coreComplete,true);
+ const health=await context.exports.sitesHealth(b,now+1000);
+ const projected=await context.exports.readPersistedDashboard({bucket:b,now:()=>now+1000});
+ assert.equal(health.daily.coreComplete,true);assert.equal(health.daily.receiptValid,true);assert.equal(health.daily.archiveIntegrity,'valid');
+ assert.equal(projected.nativeDaily.coreComplete,true);assert.equal(projected.nativeDaily.scheduledFor,data.nativeDaily.scheduledFor);
+});
+
+test('canonical sample rejects impossible non-null source scores but preserves zero, missing and category conflict',async()=>{
+ const b=bucket(),key='cyberdailylog/native/daily/2026-11-06.json';
+ await refresh({bucket:b,collect:async()=>result,now:()=>now});
+ const original=JSON.parse(b.objects.get(key).value);
+ for(const tamper of [
+   {cvssScore:10.1},{cvssScore:-0.1},{cvssScore:'9.8'},
+   {epssScore:1.1},{epssScore:-0.01},{epssScore:'0.3'},
+   {epssPercentile:1.1},{epssPercentile:-0.01},{epssPercentile:'0.3'},
+ ]){
+   const corrupted={...original,vulnerabilities:[{...original.vulnerabilities[0],...tamper}]};
+   b.objects.set(key,{...b.objects.get(key),value:JSON.stringify(corrupted)});
+   assert.equal(await context.exports.readDailyArchive(b,'2026-11-06'),null);
+   const health=await context.exports.sitesHealth(b,now+1000);
+   assert.equal(health.daily.coreComplete,false);assert.equal(health.daily.receiptValid,true);assert.equal(health.daily.archiveIntegrity,'invalid');
+ }
+ for(const allowed of [{cvssScore:0,epssScore:0,epssPercentile:0},{cvssScore:null,epssScore:null,epssPercentile:null},{},{cvssScore:2.9,epssScore:1,epssPercentile:1}]){
+   const retained={...original,vulnerabilities:[{...original.vulnerabilities[0],...allowed}]};
+   b.objects.set(key,{...b.objects.get(key),value:JSON.stringify(retained)});
+   assert.ok(await context.exports.readDailyArchive(b,'2026-11-06'),'valid score/category conflict remains source evidence');
+ }
+});
+
+test('structurally unreadable mutable snapshot rows are not presented as valid data',async()=>{
+ const b=bucket(),key='cyberdailylog/native/state-v1.json';
+ await refresh({bucket:b,collect:async()=>result,now:()=>now});
+ const original=JSON.parse(b.objects.get(key).value);
+ for(const field of ['vulnerabilities','sourceHealth','deliveryChain']){
+   const corrupted={...original,data:{...original.data,[field]:[null]}};
+   b.objects.set(key,{...b.objects.get(key),value:JSON.stringify(corrupted)});
+   const before=snapshotBytes(b);
+   assert.equal(await context.exports.readSitesState(b),null);
+   const data=await context.exports.readPersistedDashboard({bucket:b,now:()=>now+1000});
+   assert.equal(data.vulnerabilities.length,0);assert.equal(data.nativeDaily,undefined);assert.equal(snapshotBytes(b),before);
+ }
+});
+
+test('lost canonical archive cannot be recreated from new provider collection and stale completed receipt',async()=>{
+ const b=bucket(),key='cyberdailylog/native/daily/2026-11-06.json';
+ const first=await refresh({bucket:b,collect:async()=>result,now:()=>now});
+ b.objects.delete(key);let collects=0;
+ const before=snapshotBytes(b),later=now+16*60_000;
+ const collect=async()=>{collects++;return {...result,generatedAt:new Date(later).toISOString(),vulnerabilities:[{id:'CVE-2026-12346',priorityScore:1,severity:'LOW',cisaKev:false}]};};
+ for(const time of [now+1000,later]){
+   const retained=await refresh({bucket:b,collect,now:()=>time});
+   assert.equal(retained.nativeDaily.coreComplete,false);assert.equal(retained.nativeDaily.publicationId,null);
+   assert.equal(retained.generatedAt,first.generatedAt);assert.equal(retained.vulnerabilities[0].id,first.vulnerabilities[0].id);
+   assert.equal(retained.history.some(row=>row.date==='2026-11-06'),false);
+   assert.equal(collects,0);assert.equal(b.objects.has(key),false);assert.equal(snapshotBytes(b),before);
+ }
+});
+
+test('a canonical archive disappearing after pre-collection read cannot be replaced under old receipt',async()=>{
+ const b=bucket(),key='cyberdailylog/native/daily/2026-11-06.json',state='cyberdailylog/native/state-v1.json';
+ const first=await refresh({bucket:b,collect:async()=>result,now:()=>now});
+ const observedState=b.objects.get(state).value,later=now+16*60_000;let collects=0;
+ const refreshed=await refresh({bucket:b,collect:async()=>{
+   collects++;b.objects.delete(key);
+   return {...result,generatedAt:new Date(later).toISOString(),vulnerabilities:[{id:'CVE-2026-12346',priorityScore:1,severity:'LOW',cisaKev:false}]};
+ },now:()=>later});
+ assert.equal(collects,1,'provider was already called before injected loss; no retry is attempted');
+ assert.equal(refreshed.nativeDaily.coreComplete,false);assert.equal(refreshed.generatedAt,first.generatedAt);
+ assert.equal(b.objects.has(key),false);assert.equal(b.objects.get(state).value,observedState);
+ assert.equal(b.objects.has('cyberdailylog/native/refresh-lock-v1.json'),false);
+});
+
+test('conflicting historical receipt IDs remain excluded when today archive read fails',async()=>{
+ const {b,late,lateKey,end}=await indexedGapFixture();
+ const first=JSON.parse(b.objects.get('cyberdailylog/native/daily/2026-11-06.json').value);
+ const duplicate=JSON.parse(late.objects.get(lateKey).value);
+ duplicate.nativeDaily.publicationId=first.nativeDaily.publicationId;
+ duplicate.nativeDaily.attempts[0].publication_id=first.nativeDaily.publicationId;
+ b.objects.set(lateKey,{...late.objects.get(lateKey),value:JSON.stringify(duplicate)});
+ const before=snapshotBytes(b),get=b.get;
+ b.get=async k=>{if(k==='cyberdailylog/native/daily/2026-11-08.json')throw Error('today archive unavailable');return get(k);};
+ const verified=await context.exports.readPersistedDashboard({bucket:b,now:()=>end+1000,includeComparison:false,verifyTiming:true});
+ assert.equal(verified.history.length,0);assert.equal(verified.nativeRuntime.historyReadComplete,false);
+ assert.equal(verified.nativeDaily.coreComplete,false);assert.equal(snapshotBytes(b),before);
+});
+
+test('today receipt reused for an earlier archive cannot be credited by audited dashboard or sample comparison',async()=>{
+ const {b,end}=await indexedGapFixture(),firstKey='cyberdailylog/native/daily/2026-11-06.json',todayKey='cyberdailylog/native/daily/2026-11-08.json';
+ const first=JSON.parse(b.objects.get(firstKey).value),today=JSON.parse(b.objects.get(todayKey).value);
+ first.nativeDaily.publicationId=today.nativeDaily.publicationId;
+ first.nativeDaily.attempts[0].publication_id=today.nativeDaily.publicationId;
+ b.objects.set(firstKey,{...b.objects.get(firstKey),value:JSON.stringify(first)});
+ const before=snapshotBytes(b);
+ const projected=await context.exports.readPersistedDashboard({bucket:b,now:()=>end+1000,verifyTiming:true});
+ assert.equal(projected.history.length,0);assert.equal(projected.nativeRuntime.historyReadComplete,false);
+ assert.equal(projected.nativeDaily.coreComplete,false);assert.equal(projected.nativeDaily.publicationId,null);
+ assert.equal(projected.nativeSampleComparison,undefined);assert.equal(snapshotBytes(b),before);
+});
+
+test('v3 sample timestamp must be finite and cannot be later than its publication receipt',async()=>{
+ const b=bucket(),key='cyberdailylog/native/daily/2026-11-06.json';
+ await refresh({bucket:b,collect:async()=>result,now:()=>now});
+ const archive=JSON.parse(b.objects.get(key).value);
+ for(const generatedAt of ['invalid',null,new Date(now+16*60_000).toISOString(),new Date(now+1).toISOString()]){
+   b.objects.set(key,{...b.objects.get(key),value:JSON.stringify({...archive,generatedAt})});
+   assert.equal(await context.exports.readDailyArchive(b,'2026-11-06'),null);
+   const health=await context.exports.sitesHealth(b,now+20*60_000);
+   assert.equal(health.daily.coreComplete,false);assert.equal(health.daily.receiptValid,true);assert.equal(health.daily.archiveIntegrity,'invalid');
+ }
+ for(const generatedAt of [archive.nativeDaily.publishedAt,new Date(now-1).toISOString()]){
+   b.objects.set(key,{...b.objects.get(key),value:JSON.stringify({...archive,generatedAt})});
+   assert.ok(await context.exports.readDailyArchive(b,'2026-11-06'),'earlier measured data or equal instant is not after its receipt');
+ }
+ const legacy={...archive,generatedAt:new Date(now+16*60_000).toISOString(),nativeDaily:{...archive.nativeDaily,policy:'sites-daily-v2'}};
+ b.objects.set(key,{...b.objects.get(key),value:JSON.stringify(legacy)});
+ assert.ok(await context.exports.readDailyArchive(b,'2026-11-06'),'v2 timestamp contract remains unchanged');
+});
+
+test('TTL return never credits a mismatched mutable receipt; eligible v2 recovery restores canonical receipt without collecting',async()=>{
+ const b=bucket(),key='cyberdailylog/native/daily/2026-11-06.json',state='cyberdailylog/native/state-v1.json';
+ await refresh({bucket:b,collect:async()=>result,now:()=>now});
+ const archive=b.objects.get(key).value,original=JSON.parse(b.objects.get(state).value);
+ let collects=0;const collect=async()=>{collects++;return result};
+ for(const tamper of [
+   {publicationId:'different-mutable-receipt'},{policy:'sites-daily-v2'},
+   {publishedAt:new Date(now+1000).toISOString()},
+   {scheduledFor:new Date(now+1000).toISOString()},{deadlineAt:new Date(now+7200_000).toISOString()},
+ ]){
+   const corrupt={...original,data:{...original.data,nativeDaily:{...original.data.nativeDaily,...tamper}}};
+   b.objects.set(state,{...b.objects.get(state),value:JSON.stringify(corrupt)});
+   const before=snapshotBytes(b);
+   const retained=await refresh({bucket:b,collect,now:()=>now+1000});
+   assert.equal(retained.nativeDaily.coreComplete,false);assert.equal(retained.nativeDaily.publicationId,null);
+   assert.equal(snapshotBytes(b),before);assert.equal(collects,0);
+ }
+ const recovered=await refresh({bucket:b,collect,now:()=>now+16*60_000});
+ assert.equal(recovered.nativeDaily.coreComplete,true);assert.equal(recovered.nativeDaily.publicationId,original.data.nativeDaily.publicationId);
+ assert.equal(recovered.nativeDaily.deadlineAt,original.data.nativeDaily.deadlineAt);
+ assert.equal(b.objects.get(key).value,archive);assert.equal(collects,0);
+ const restored=JSON.parse(b.objects.get(state).value);assert.equal(restored.data.nativeDaily.deadlineAt,original.data.nativeDaily.deadlineAt);
+});
+
+test('a same-day future archive cannot authorize TTL or eligible recovery from a clock before publication',async()=>{
+ const b=bucket(),key='cyberdailylog/native/daily/2026-11-06.json',state='cyberdailylog/native/state-v1.json';
+ const future=now+20*60_000;
+ await refresh({bucket:b,collect:async()=>({...result,generatedAt:new Date(future).toISOString()}),now:()=>future});
+ let collects=0;const collect=async()=>{collects++;return result};
+ const before=snapshotBytes(b);
+ const stale=await refresh({bucket:b,collect,now:()=>now});
+ assert.equal(stale.nativeDaily.coreComplete,false);assert.equal(snapshotBytes(b),before);assert.equal(collects,0);
+ const current=await refresh({bucket:b,collect,now:()=>future});
+ assert.equal(current.nativeDaily.coreComplete,true);assert.ok(b.objects.has(key));assert.ok(b.objects.has(state));assert.equal(collects,0);
 });

@@ -45,11 +45,22 @@ const active=await makeWorker(root,'current');
 const historical=previousServer?await makeWorker(previousServer,'previous'):null;
 const workers=historical?[active,historical]:[active];
 const data=edition(target), previous=edition(previousWindow,true);
+// Opt-in local-only adverse storage states. The saved observation remains
+// available even if its canonical archive is absent or unusable.
+const fixtureScenario=process.env.CDL_QA_CLOSE_FIXTURE??'valid';
+if(!['valid','wrong-deadline','missing-archive','invalid-counts'].includes(fixtureScenario))throw Error('Unknown close fixture');
+const archive=structuredClone(data);
+if(fixtureScenario==='wrong-deadline'){
+ const bad=new Date(Date.parse(data.nativeDaily.deadlineAt)+3600000).toISOString();
+ data.nativeDaily.deadlineAt=bad;archive.nativeDaily.deadlineAt=bad;
+}
+if(fixtureScenario==='invalid-counts')archive.distribution.find(row=>row.key==='HIGH').count=99;
 const seeded=new Map([
- ['cyberdailylog/native/daily/'+target.date+'.json',JSON.stringify(data)],
+ ['cyberdailylog/native/daily/'+target.date+'.json',JSON.stringify(archive)],
  ['cyberdailylog/native/daily/'+previousWindow.date+'.json',JSON.stringify(previous)],
  ['cyberdailylog/native/state-v1.json',JSON.stringify({data,expiresAt:Date.parse(target.scheduledFor)+900000})],
 ]);
+if(fixtureScenario==='missing-archive')seeded.delete('cyberdailylog/native/daily/'+target.date+'.json');
 for(const worker of workers)for(const [key,value] of seeded)await worker.bucket.put(key,value);
 async function readback(worker){
  const final=await worker.bucket.list();assert.deepEqual(final.objects.map(x=>x.key).sort(),[...seeded.keys()].sort());
@@ -68,7 +79,7 @@ const server=createServer(async(request,response)=>{
    response.writeHead(403).end('Offline fixture: blocked endpoint');return;
  }
  if(url.pathname==='/__fixture-check'){
-   const report={synthetic:true,...await readback(active)};
+   const report={synthetic:true,...await readback(active),...(process.env.CDL_QA_CLOSE_FIXTURE!==undefined?{fixtureScenario,targetDate:target.date,due:current.due}:{})};
    if(historical)report.previousWorker={...await readback(historical),htmlRequests:historical.state.htmlRequests};
    response.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify(report));
    return;

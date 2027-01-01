@@ -2,7 +2,7 @@ import { collectOfficialSources, type OfficialBackupResult } from "./official-ba
 import {stageObservationBatch,recoverStagedCheckpoint,invalidateLongitudinalReplay,isV2Archive} from "./native-longitudinal-store";
 import type {Batch} from "./native-longitudinal";
 import {collectSitesContext} from "./sites-context";
-import {madridDailyWindow,expiresAtDailyBoundary,coreSourcesComplete,dailyRecord,validArchiveDate,type NativeAttempt,type NativeDaily} from "./sites-daily";
+import {madridDailyWindow,expiresAtDailyBoundary,coreSourcesComplete,dailyRecord,validArchiveDate,validV3CloseTiming,type NativeAttempt,type NativeDaily} from "./sites-daily";
 import type { DashboardData, HistoryPoint, SourceHealth, NativeSampleComparison, NativeSampleSignals } from "./types";
 
 const REPORT_URL = "/api/export?format=json";
@@ -90,7 +90,11 @@ export function nativeDashboard(result: OfficialBackupResult | null, previous: D
 function validStored(value: unknown): value is Stored {
   if (!value || typeof value !== "object") return false;
   const v = value as Stored;
-  return Number.isFinite(v.expiresAt) && v.data?.dataMode === "sites-native" && Array.isArray(v.data.vulnerabilities) && Array.isArray(v.data.history);
+  const records=(rows:unknown)=>Array.isArray(rows)&&rows.every(row=>row&&typeof row==="object"&&!Array.isArray(row));
+  // Malformed derived history is recovered separately; unusable snapshot or
+  // source rows cannot be trusted as mutable state or cooldown evidence.
+  return Number.isFinite(v.expiresAt) && v.data?.dataMode === "sites-native" && records(v.data.vulnerabilities) &&
+    Array.isArray(v.data.history) && records(v.data.sourceHealth) && records(v.data.deliveryChain);
 }
 
 async function collectNativeSources():Promise<OfficialBackupResult|null> {
@@ -128,9 +132,19 @@ export async function refreshSitesData({bucket, collect = collectNativeSources, 
       if(validStored(value))previous=value;else corruptState=true;
     }catch{corruptState=true;}
   }
-  if (previous && nvdRetryAt(previous.data.sourceHealth ?? []) > now()) return previous.data;
-  if (previous && previous.data.nativeRuntime?.policyVersion===POLICY && previous.data.nativeRuntime.collectorVersion===COLLECTOR_VERSION && previous.expiresAt > now() &&
-    (!madridDailyWindow(now()).due || Date.parse(previous.data.lastFetchAt)>=Date.parse(madridDailyWindow(now()).scheduledFor))) return previous.data;
+  const initialNow=now(),initialWindow=madridDailyWindow(initialNow);
+  if(previous&&(nvdRetryAt(previous.data.sourceHealth??[])>initialNow||
+    previous.data.nativeRuntime?.policyVersion===POLICY&&previous.data.nativeRuntime.collectorVersion===COLLECTOR_VERSION&&previous.expiresAt>initialNow&&
+    (!initialWindow.due||Date.parse(previous.data.lastFetchAt)>=Date.parse(initialWindow.scheduledFor)))){
+    // Even the cooldown/TTL return must not present a mutable receipt as a
+    // currently verified archive after known evidence loss.
+    if(bucket&&claimsCompletedClose(previous.data,initialWindow.date)){
+      const inspected=await inspectDailyArchive(bucket,initialWindow.date).catch(()=>null);
+      if(!inspected?.archive||!sameCloseReceipt(previous.data.nativeDaily,inspected.archive.nativeDaily)||
+         Date.parse(inspected.archive.nativeDaily!.publishedAt!)>initialNow+60_000)return archiveUnavailableView(previous.data,initialWindow.date,initialNow,'No se pudo confirmar el cierre diario existente');
+    }
+    return previous.data;
+  }
 
   const token = crypto.randomUUID();
   const startedAt=new Date(now()).toISOString();
@@ -163,7 +177,15 @@ export async function refreshSitesData({bucket, collect = collectNativeSources, 
     // immutable put. On an ordinary eligible refresh, reconcile only the
     // exact archived stage before any provider query, never today's newly
     // collected rows as a substitute for the earlier publication.
-    const recoveryArchive=await readDailyArchive(bucket,recoveryDate).catch(()=>null);
+    const recoveryInspection=await inspectDailyArchive(bucket,recoveryDate).catch(()=>null);
+    const priorSnapshot=previous?.data??memory?.data??null;
+    if(!recoveryInspection||recoveryInspection.integrity==='invalid'||
+       recoveryInspection.archive&&Date.parse(recoveryInspection.archive.nativeDaily!.publishedAt!)>now()+60_000||
+       recoveryInspection.integrity==='missing'&&claimsCompletedClose(priorSnapshot,recoveryDate)){
+      const reason=!recoveryInspection?'No se pudo leer el archivo diario':recoveryInspection.integrity==='missing'?'Falta el archivo de un cierre previamente registrado':'Archivo diario inválido o temporalmente no verificable';
+      return archiveUnavailableView(priorSnapshot,recoveryDate,now(),reason);
+    }
+    const recoveryArchive=recoveryInspection.archive;
     if(isV2Archive(recoveryArchive)){
       // Core archive validation establishes a publication, not that every
       // field is safe to reinstall as mutable dashboard state. Refuse an
@@ -177,8 +199,7 @@ export async function refreshSitesData({bucket, collect = collectNativeSources, 
         const retained=previous?.data??nativeDashboard(null,null,now(),true);
         return {...retained,nativeRuntime:{...retained.nativeRuntime!,lastAttemptOutcome:"busy"}};
       }
-      const sameState=previous?.data.nativeDaily?.coreComplete===true&&
-        previous.data.nativeDaily.publicationId===recoveryArchive.nativeDaily?.publicationId&&previous.data.nativeRuntime?.storage==="persistent";
+      const sameState=sameCloseReceipt(previous?.data.nativeDaily,recoveryArchive.nativeDaily)&&previous?.data.nativeRuntime?.storage==="persistent";
       const repaired=!!recoveryArchive.nativeRuntime.longitudinalProof&&await recoverStagedCheckpoint(bucket,recoveryArchive,readDailyArchive);
       if(!sameState||repaired){
         // Preserve a newer verified live observation if only the derived
@@ -228,12 +249,18 @@ export async function refreshSitesData({bucket, collect = collectNativeSources, 
     catch {
       data.nativeRuntime!.storage='unavailable';data.pipelineStatus='degraded';data.nativeRuntime!.lastError='No se pudo leer el archivo diario; cierre no confirmado.';return data;
     }
+    if(archivedObject&&(!isValidDailyArchive(archived,window.date)||Date.parse(archived.nativeDaily!.publishedAt!)>now()+60_000)||
+       !archivedObject&&(claimsCompletedClose(priorSnapshot,window.date)||claimsCompletedClose(recoveryArchive,window.date))){
+      // A late competing read cannot authorize regeneration from fresh
+      // observations using an older publication ID or receipt.
+      return archiveUnavailableView(priorSnapshot??recoveryArchive,window.date,now(),'El archivo de un cierre existente no es verificable');
+    }
     const observedDaily=previous?.data.nativeDaily?.date===window.date?previous.data.nativeDaily:null;
-    const priorDaily=archived?.nativeDaily?.coreComplete&&(!observedDaily?.coreComplete||observedDaily.publicationId!==archived.nativeDaily.publicationId)
+    const priorDaily=archived?.nativeDaily?.coreComplete&&!sameCloseReceipt(observedDaily??undefined,archived.nativeDaily)
       ?archived.nativeDaily:observedDaily??archived?.nativeDaily??null;
     const coreComplete=!!result&&coreSourcesComplete(result.sourceHealth);
     const attempt:NativeAttempt={run_id:data.nativeRuntime!.runId!,trigger:'http',started_at:startedAt,finished_at:new Date(now()).toISOString(),outcome:!result||!result.vulnerabilities.length&&!coreComplete?'failed':'partial',recovered_from:null,publication_id:null};
-    const indexed = await indexedHistory(bucket, window.date, previous?.data ?? null, archived, true);
+    const indexed = await indexedHistory(bucket, window.date, previous?.data ?? null, archived, true,false,now());
     applyHistory(data, indexed, window.date);
     // Legacy index reconciliation may take additional storage calls. Recheck the
     // lease before staging or writing any publication, not just before scanning.
@@ -248,6 +275,11 @@ export async function refreshSitesData({bucket, collect = collectNativeSources, 
     data.nativeDaily=dailyRecord(priorDaily,attempt,coreComplete,now());
     if(window.due && startedAt<window.scheduledFor) data.nextRefreshAt=new Date(Math.max(now(),nvdRetryAt(data.sourceHealth))).toISOString();
     let verifiedNewArchive=false;
+    if(data.nativeDaily.coreComplete && !archived?.nativeDaily?.coreComplete && !Boolean(isValidDailyArchive(data,window.date))){
+      discardUnverifiedClose(data,window.date,window.due);
+      data.pipelineStatus='degraded';data.nativeRuntime!.lastError='La muestra no concuerda con el cierre; no se archiva evidencia inválida.';
+      data.nativeRuntime!.storage='unavailable';attempt.outcome='failed';attempt.publication_id=null;
+    }
     if(data.nativeDaily.coreComplete && !archived?.nativeDaily?.coreComplete) {
       // Every new native close expects full evidence; an omitted observation
       // batch is explicitly incomplete, not a legacy sample-only publication.
@@ -279,7 +311,7 @@ export async function refreshSitesData({bucket, collect = collectNativeSources, 
         }
         if(!saved||JSON.stringify(publication)!==JSON.stringify(data))throw Error('Archive verification failed');
         verifiedNewArchive=true;
-        legacyHistoryCache.delete(bucket);
+        historyAuditCache.delete(bucket);
         // Clear only the local replay memo; other isolates recheck end-day
         // evidence before returning a cached projection.
         invalidateLongitudinalReplay(bucket);
@@ -360,18 +392,26 @@ export async function readSitesState(bucket:ReportBucket) {
  const object=await bucket.get(STATE_KEY);const value:unknown=object?await object.json():null;
  return validStored(value)?value.data:null;
 }
-export async function readDailyArchive(bucket:ReportBucket,date:string) {
- if(!validArchiveDate(date))return null;
+type ArchiveInspection={archive:DashboardData|null;receipt:DashboardData|null;integrity:"missing"|"invalid"|"valid"};
+async function inspectDailyArchive(bucket:ReportBucket,date:string):Promise<ArchiveInspection> {
+ if(!validArchiveDate(date))return {archive:null,receipt:null,integrity:"missing"};
  const object=await bucket.get(`${ARCHIVE_PREFIX}${date}.json`);
- if(!object)return null;
- const data=await object.json<DashboardData>();
- return isValidDailyArchive(data,date)?data:null;
+ if(!object)return {archive:null,receipt:null,integrity:"missing"};
+ try{
+   const data=await object.json<DashboardData>();
+   const receipt=validDailyReceipt(data,date)?data:null;
+   const archive=receipt&&validArchiveSample(receipt)?receipt:null;
+   return {archive,receipt,integrity:archive?"valid":"invalid"};
+ }catch{return {archive:null,receipt:null,integrity:"invalid"};}
 }
-function isValidDailyArchive(data:DashboardData|null, date:string): data is DashboardData {
+export async function readDailyArchive(bucket:ReportBucket,date:string) {
+ return (await inspectDailyArchive(bucket,date)).archive;
+}
+function validDailyReceipt(data:DashboardData|null, date:string): data is DashboardData {
  const daily=data?.nativeDaily;
- if(data?.dataMode!=='sites-native'||daily?.date!==date||!daily.coreComplete||daily.status!=='complete'||
+ if(data?.dataMode!=='sites-native'||daily?.date!==date||daily.coreComplete!==true||daily.status!=='complete'||
     (daily.policy!=='sites-daily-v2'&&daily.policy!=='sites-daily-v3')||
-    !daily.publicationId||!Array.isArray(daily.attempts)||
+    typeof daily.publicationId!=='string'||!daily.publicationId||!Array.isArray(daily.attempts)||
     !Array.isArray(data.sourceHealth)||!data.sourceHealth.every(row=>row&&typeof row==='object')||
     !coreSourcesComplete(data.sourceHealth))return false;
  const scheduled=Date.parse(daily.scheduledFor),deadline=Date.parse(daily.deadlineAt),finished=Date.parse(daily.publishedAt??'');
@@ -382,6 +422,10 @@ function isValidDailyArchive(data:DashboardData|null, date:string): data is Dash
       const started=Date.parse(row.started_at);
       return Number.isFinite(started)&&started>=scheduled&&finished>=started;
     }))return false;
+ // A v3 receipt belongs to exactly one Madrid calendar day and policy
+ // window. Older v2 editions retain their historical timing contract.
+ if(daily.policy==='sites-daily-v3'&&(data.nativeRuntime?.policyVersion!==POLICY||!validV3CloseTiming(date,daily.scheduledFor,daily.deadlineAt,daily.publishedAt!)||
+    !daily.attempts.every(row=>row&&typeof row==='object'&&!Array.isArray(row))||daily.attempts.filter(row=>row.outcome==='published').length!==1))return false;
  return true;
 }
 
@@ -397,17 +441,77 @@ function calendarDays(end:string):string[] {
  return Array.from({length:HISTORY_DAYS},(_,i)=>new Date(base-(HISTORY_DAYS-1-i)*86400000).toISOString().slice(0,10));
 }
 
+function validHistoryCounts(point:Pick<HistoryPoint,"assessed"|"aboveThreshold"|"immediateAttention"|"critical"|"high">){
+ const counts=[point.assessed,point.aboveThreshold,point.immediateAttention,point.critical,point.high];
+ return counts.every(n=>typeof n==='number'&&Number.isSafeInteger(n)&&n>=0)&&point.assessed<=160&&
+   point.aboveThreshold<=point.assessed&&point.immediateAttention<=point.aboveThreshold&&point.critical+point.high<=point.assessed;
+}
+// Null is unobserved, zero is a measured value. Older sparse fixtures and
+// records can omit an optional metric; neither omission nor null becomes 0.
+function validOptionalScore(value:unknown,max:number){
+ return value===undefined||value===null||typeof value==="number"&&Number.isFinite(value)&&value>=0&&value<=max;
+}
+/** Validate retained sample evidence without recomputing CVSS or priority. */
+function validArchiveSample(data:DashboardData){
+ // The current policy uses one worker clock for collection and publication;
+ // later observations cannot be credited to a previously issued receipt.
+ // Older v2 editions keep their historical timestamp semantics.
+ if(data.nativeDaily?.policy==='sites-daily-v3'&&(typeof data.generatedAt!=='string'||
+    !Number.isFinite(Date.parse(data.generatedAt))||Date.parse(data.generatedAt)>Date.parse(data.nativeDaily.publishedAt!)))return false;
+ if(!Array.isArray(data.distribution)||!Array.isArray(data.vulnerabilities)||data.minimumPriority!==5||
+    data.vulnerabilities.length!==data.assessed||data.assessed>160)return false;
+ const keys=["CRITICAL","HIGH","MEDIUM","LOW","UNKNOWN"] as const;
+ const ids=new Set<string>();let above=0,immediate=0;
+ for(const row of data.vulnerabilities){
+   if(!row||typeof row.id!=="string"||!/^CVE-\d{4}-\d{4,}$/.test(row.id)||ids.has(row.id)||!keys.includes(row.severity)||
+      typeof row.priorityScore!=="number"||!Number.isFinite(row.priorityScore)||row.priorityScore<0||row.priorityScore>10||
+      !validOptionalScore(row.cvssScore,10)||!validOptionalScore(row.epssScore,1)||!validOptionalScore(row.epssPercentile,1)||
+      [row.knownExploited,row.cisaKev,row.knownRansomwareUse].some(value=>value!==undefined&&typeof value!=="boolean"))return false;
+   ids.add(row.id);
+   const flagged=row.knownExploited||row.cisaKev||row.knownRansomwareUse;
+   if(flagged)immediate++;
+   if(flagged||row.priorityScore>=data.minimumPriority)above++;
+ }
+ if(above!==data.aboveThreshold||immediate!==data.immediateAttentionCount)return false;
+ // Counts refer to retained source categories (not recalculated CVSS).
+ if(data.distribution.length!==keys.length)return false;
+ for(const category of keys){
+   const rows=data.distribution.filter(row=>row?.key===category);
+   if(rows.length!==1||rows[0].count!==data.vulnerabilities.filter(row=>row.severity===category).length)return false;
+ }
+ return true;
+}
+function isValidDailyArchive(data:DashboardData|null,date:string):data is DashboardData{
+ return validDailyReceipt(data,date)&&validArchiveSample(data);
+}
 /** The dated snapshot supplies counts directly. Its nested history is not authoritative. */
 function archivePoint(data:DashboardData|null,date:string):HistoryPoint|null {
- if(!isValidDailyArchive(data,date)||!Array.isArray(data.distribution))return null;
- const critical=data.distribution.find(row=>row.key==='CRITICAL')?.count;
- const high=data.distribution.find(row=>row.key==='HIGH')?.count;
- const counts=[data.assessed,data.aboveThreshold,data.immediateAttentionCount,critical,high];
- if(!counts.every(n=>typeof n==='number'&&Number.isSafeInteger(n)&&n>=0)||data.aboveThreshold>data.assessed||data.immediateAttentionCount>data.assessed)return null;
- return {date,assessed:data.assessed,aboveThreshold:data.aboveThreshold,immediateAttention:data.immediateAttentionCount,
-   critical:critical!,high:high!,degraded:nativePipelineStatus(data)==='degraded',
+ if(!isValidDailyArchive(data,date))return null;
+ const point={date,assessed:data.assessed,aboveThreshold:data.aboveThreshold,immediateAttention:data.immediateAttentionCount,
+   critical:data.distribution.find(row=>row.key==='CRITICAL')!.count,high:data.distribution.find(row=>row.key==='HIGH')!.count,
+   degraded:nativePipelineStatus(data)==='degraded',
    closure:{policy:data.nativeDaily!.policy, scheduledFor:data.nativeDaily!.scheduledFor, deadlineAt:data.nativeDaily!.deadlineAt,
      publishedAt:data.nativeDaily!.publishedAt!,publicationId:data.nativeDaily!.publicationId!}};
+ return validHistoryCounts(point)?point:null;
+}
+/** Cached derived rows are not source evidence. Reject structurally invalid
+ * indexes before merge can hide duplicate dates or impossible counts. */
+function validCachedHistory(points:HistoryPoint[],end:string,source:typeof HISTORY_SOURCE|typeof LEGACY_HISTORY_SOURCE){
+ if(!Array.isArray(points)||points.length>HISTORY_DAYS)return false;
+ const allowed=new Set(calendarDays(end)),seen=new Set<string>(),publications=new Set<string>();
+ for(const row of points){
+   if(!row||!allowed.has(row.date)||seen.has(row.date)||!validHistoryCounts(row)||typeof row.degraded!=='boolean')return false;
+   seen.add(row.date);
+   const close=row.closure;
+   if(close===undefined&&source===LEGACY_HISTORY_SOURCE)continue;
+   if(!close||typeof close.publicationId!=='string'||!close.publicationId||publications.has(close.publicationId)||
+      (close.policy!=='sites-daily-v2'&&close.policy!=='sites-daily-v3'))return false;
+   const scheduled=Date.parse(close.scheduledFor),deadline=Date.parse(close.deadlineAt),finished=Date.parse(close.publishedAt);
+   if(!Number.isFinite(scheduled)||!Number.isFinite(deadline)||!Number.isFinite(finished)||deadline<=scheduled||finished<scheduled)return false;
+   if(close.policy==='sites-daily-v3'&&!validV3CloseTiming(row.date,close.scheduledFor,close.deadlineAt,close.publishedAt))return false;
+   publications.add(close.publicationId);
+ }
+ return true;
 }
 function mergeHistory(points:HistoryPoint[],point:HistoryPoint|null,end:string) {
  const allowed=new Set(calendarDays(end));
@@ -416,10 +520,17 @@ function mergeHistory(points:HistoryPoint[],point:HistoryPoint|null,end:string) 
  return Array.from(merged.values()).sort((a,b)=>a.date.localeCompare(b.date));
 }
 
+/** A receipt reused across dates cannot independently verify either row. */
+function excludeDuplicatePublications(points:HistoryPoint[]){
+ const publications=new Map<string,number>();
+ for(const row of points)if(row.closure)publications.set(row.closure.publicationId,(publications.get(row.closure.publicationId)??0)+1);
+ return points.filter(row=>!row.closure||publications.get(row.closure.publicationId)===1);
+}
+
 type HistoryIndex={points:HistoryPoint[];complete:boolean;today?:NativeDaily;todayRecord?:DashboardData};
-// One bounded, coalesced legacy projection per date/isolated runtime. Once the regular
-// updater stores the versioned index, the dashboard reads at most today's archive, not 30.
-const legacyHistoryCache=new WeakMap<ReportBucket,{date:string;expiresAt:number;index:Promise<HistoryIndex>}>();
+// A bounded, coalesced history audit per date/isolated runtime. Ordinary
+// reads of a valid stored index do not trigger a complete past-window scan.
+const historyAuditCache=new WeakMap<ReportBucket,{date:string;expiresAt:number;index:Promise<HistoryIndex>}>();
 async function archiveIndex(bucket:ReportBucket,dates:string[]):Promise<HistoryIndex> {
  let complete=true;const points:HistoryPoint[]=[];
  for(let i=0;i<dates.length;i+=5) {
@@ -437,18 +548,21 @@ async function archiveIndex(bucket:ReportBucket,dates:string[]):Promise<HistoryI
  }
  return {points,complete};
 }
-async function indexedHistory(bucket:ReportBucket,date:string,previous:DashboardData|null,today?:DashboardData|null,upgrade=false):Promise<HistoryIndex> {
+async function indexedHistory(bucket:ReportBucket,date:string,previous:DashboardData|null,today?:DashboardData|null,upgrade=false,verifyTiming=false,asOf?:number):Promise<HistoryIndex> {
  const dates=calendarDays(date),priorEnd=previous?.nativeRuntime?.historyWindowEnd;
  let prior:HistoryIndex;
  const source=previous?.nativeRuntime?.historySource;
  // v1 is a verified count-only index. Keep public reads inexpensive; obtain all
  // close timestamps once during the next normal collector, never via a page visit.
- const reusable=source===HISTORY_SOURCE||(!upgrade&&source===LEGACY_HISTORY_SOURCE);
- const warmed=source===LEGACY_HISTORY_SOURCE&&!upgrade?legacyHistoryCache.get(bucket):undefined;
+ const reusable=!verifyTiming&&(source===HISTORY_SOURCE||(!upgrade&&source===LEGACY_HISTORY_SOURCE));
+ // The explicit reliability endpoint re-audits both index versions from
+ // canonical archives, once per date/15 minutes per isolate. This catches
+ // genuine late receipts and drift without adding a scan to normal reads.
+ const warmed=historyAuditCache.get(bucket);
  if(warmed?.date===date&&warmed.expiresAt>Date.now()) {
    prior=await warmed.index;
  } else if(reusable&&previous?.nativeRuntime?.historyReadComplete===true&&
-    priorEnd&&validArchiveDate(priorEnd)&&priorEnd<=date) {
+    priorEnd&&validArchiveDate(priorEnd)&&priorEnd<=date&&validCachedHistory(previous.history,priorEnd,source)) {
    const known=new Set(calendarDays(priorEnd));
    // Reuse certified points and certified absences in the old window; re-check only
    // uncovered dates and today, where the normal updater can still publish.
@@ -456,20 +570,33 @@ async function indexedHistory(bucket:ReportBucket,date:string,previous:Dashboard
    const newRows=await archiveIndex(bucket,missing);
    prior={points:[...previous.history.filter(row=>row.date!==date&&dates.includes(row.date)),...newRows.points],complete:newRows.complete};
  } else {
-   const checkedAt=Date.now();let cached=legacyHistoryCache.get(bucket);
+   const checkedAt=Date.now();let cached=historyAuditCache.get(bucket);
    if(!cached||cached.date!==date||cached.expiresAt<=checkedAt) {
-     cached={date,expiresAt:checkedAt+15*60_000,index:archiveIndex(bucket,dates.filter(day=>day!==date))};
-     legacyHistoryCache.set(bucket,cached);
+     const entry={date,expiresAt:checkedAt+FULL_TTL,index:archiveIndex(bucket,dates.filter(day=>day!==date))};
+     // Keep a failed bounded audit visible for the retry interval, rather
+     // than allowing a subsequent ordinary read to re-trust the old index
+     // or trigger 29 historical reads on every request.
+     entry.index=entry.index.then(result=>{if(!result.complete)entry.expiresAt=Math.min(entry.expiresAt,Date.now()+RETRY_TTL);return result;});
+     cached=entry;historyAuditCache.set(bucket,cached);
    }
    prior=await cached.index;
-   if(!prior.complete)legacyHistoryCache.delete(bucket);
  }
  try {
    const object=today===undefined?await bucket.get(`${ARCHIVE_PREFIX}${date}.json`):null;
    const canonicalToday=today===undefined?(object?await object.json<DashboardData>():null):today;
-   const point=archivePoint(canonicalToday,date);
-   return {points:mergeHistory(prior.points,point,date),complete:prior.complete&&(!(object||canonicalToday)||!!point),today:point?canonicalToday!.nativeDaily:undefined,todayRecord:point?canonicalToday!:undefined};
- } catch {return {points:mergeHistory(prior.points,null,date),complete:false};}
+   const verified=isValidDailyArchive(canonicalToday,date)&&(asOf===undefined||Date.parse(canonicalToday.nativeDaily!.publishedAt!)<=asOf+60_000);
+   const point=verified?archivePoint(canonicalToday,date):null;
+   const merged=mergeHistory(prior.points,point,date);
+   // Two distinct dates using the same receipt cannot both earn history
+   // credit; exclude the ambiguous rows while retaining unrelated evidence.
+   const points=excludeDuplicatePublications(merged);
+   const unique=points.length===merged.length;
+   const verifiedToday=verified&&points.some(row=>row.date===date);
+   // A usable canonical close needs both a valid receipt and exact retained
+   // sample totals. Invalid or ambiguous history evidence is not credited. A
+   // direct single-date health read does not run this cross-date audit.
+   return {points,complete:prior.complete&&unique&&(!(object||canonicalToday)||!!point),today:verifiedToday?canonicalToday!.nativeDaily:undefined,todayRecord:verifiedToday?canonicalToday!:undefined};
+ } catch {return {points:excludeDuplicatePublications(mergeHistory(prior.points,null,date)),complete:false};}
 }
 function applyHistory(data:DashboardData,index:HistoryIndex,date:string) {
  data.history=index.points;
@@ -548,13 +675,16 @@ async function indexedSampleComparison(bucket:ReportBucket,index:HistoryIndex) {
 
 export async function sitesHealth(bucket:ReportBucket,now=Date.now()) {
  const data=await readSitesState(bucket);const window=madridDailyWindow(now);
- const archive=await readDailyArchive(bucket,window.date);
- const closed=!!archive?.nativeDaily?.coreComplete&&archive.nativeRuntime?.policyVersion===POLICY&&archive.nativeDaily.policy===POLICY&&archive.nativeDaily.scheduledFor===window.scheduledFor&&coreSourcesComplete(archive.sourceHealth)&&archive.nativeDaily.date===window.date&&!!archive.nativeDaily.publicationId&&
-   archive.nativeDaily.attempts.some(row=>row.outcome==='published'&&row.publication_id===archive.nativeDaily!.publicationId&&row.started_at>=window.scheduledFor&&row.finished_at===archive.nativeDaily!.publishedAt)&&
-   Date.parse(archive.nativeDaily.publishedAt??'')>=Date.parse(window.scheduledFor)&&Date.parse(archive.nativeDaily.publishedAt??'')<=now+60000;
+ const inspection=await inspectDailyArchive(bucket,window.date);
+ const archive=inspection.archive;
+ const receipt=inspection.receipt?.nativeDaily;
+ const receiptValid=receipt?.policy===POLICY&&validV3CloseTiming(window.date,receipt.scheduledFor,receipt.deadlineAt,receipt.publishedAt!)&&
+   Date.parse(receipt.publishedAt!)<=now+60_000;
+ const closed=!!archive&&receiptValid;
+ const archiveIntegrity=inspection.integrity==='missing'?'missing':closed?'valid':'invalid';
  return {service:'cyberdailylog',policy:POLICY,checkedAt:new Date(now).toISOString(),status:!data?'UNAVAILABLE':!window.due?'WAITING':closed?'CURRENT':'DEGRADED',
    persistence:{status:data?'ready':'empty',snapshotReadable:!!data},generatedAt:data?.generatedAt??null,
-   daily:{...window,coreComplete:closed,publicationId:closed?archive!.nativeDaily!.publicationId:null,publishedAt:closed?archive!.nativeDaily!.publishedAt:null,
+   daily:{...window,coreComplete:closed,receiptValid:!!receiptValid,archiveIntegrity,publicationId:closed?archive!.nativeDaily!.publicationId:null,publishedAt:closed?archive!.nativeDaily!.publishedAt:null,
      archiveUrl:closed?`/api/daily?date=${window.date}`:null,
      metrics:{scope:'today-only, native policy',expectedPublications:window.due?1:0,confirmedPublications:closed?1:0,
        withinDeadline:closed?Date.parse(archive!.nativeDaily!.publishedAt!)<=Date.parse(window.deadlineAt):null,
@@ -568,6 +698,39 @@ export async function sitesHealth(bucket:ReportBucket,now=Date.now()) {
 }
 
 
+/** Compare exact identity and policy with equivalent ISO instant spellings. */
+function sameCloseReceipt(left:NativeDaily|undefined,right:NativeDaily|undefined){
+ if(!left||!right||left.coreComplete!==true||right.coreComplete!==true||left.status!=="complete"||right.status!=="complete"||
+    left.date!==right.date||left.policy!==right.policy||!left.publicationId||left.publicationId!==right.publicationId)return false;
+ return (["scheduledFor","deadlineAt","publishedAt"] as const).every(field=>{
+   const time=Date.parse(left[field]??"");return Number.isFinite(time)&&time===Date.parse(right[field]??"");
+ });
+}
+function claimsCompletedClose(data:DashboardData|null,date:string){
+ const daily=data?.nativeDaily;
+ return !!daily&&daily.date===date&&(daily.coreComplete===true||daily.status==="complete"||!!daily.publicationId||!!daily.publishedAt);
+}
+/** Mutable same-day state cannot substitute for a usable canonical archive. */
+function discardUnverifiedClose(data:DashboardData,date:string,due:boolean){
+ const daily=data.nativeDaily;
+ if(!daily||!claimsCompletedClose(data,date))return;
+ data.nativeDaily={...daily,coreComplete:false,status:due?'partial':'waiting',publicationId:null,publishedAt:null,recoverySeconds:null};
+ data.history=data.history.filter(row=>row?.date!==date);
+ if(data.nativeRuntime){
+   delete data.nativeRuntime.longitudinalProjection;
+   delete data.nativeRuntime.longitudinalProofVersion;
+   delete data.nativeRuntime.longitudinalProof;
+   data.nativeRuntime.historyReadComplete=false;delete data.nativeRuntime.historySource;
+ }
+}
+function archiveUnavailableView(retained:DashboardData|null,date:string,now:number,reason:string):DashboardData{
+ const raw=retained??nativeDashboard(null,null,now,false);
+ const data={...raw,nativeRuntime:raw.nativeRuntime?{...raw.nativeRuntime}:undefined};
+ discardUnverifiedClose(data,date,madridDailyWindow(now).due);
+ return {...data,pipelineStatus:'degraded',nativeRuntime:{...(data.nativeRuntime??nativeDashboard(null,null,now,false).nativeRuntime!),storage:'unavailable',
+   lastError:reason+'; recopilación detenida para preservar evidencia.'}};
+}
+
 /** Read-only presentation: cache expiry never grants permission to collect. */
 export async function readPersistedDashboard({bucket, now = Date.now,verifyTiming=false,includeComparison=true}: Pick<Dependencies, "bucket" | "now">&{verifyTiming?:boolean;includeComparison?:boolean}): Promise<DashboardData> {
   let storage = !!bucket;
@@ -576,15 +739,19 @@ export async function readPersistedDashboard({bucket, now = Date.now,verifyTimin
     if (data && bucket) {
       const projected={...data,nativeRuntime:data.nativeRuntime?{...data.nativeRuntime}:undefined,deliveryChain:data.deliveryChain.map(row =>
         row.url === "/api/intelligence" ? {...row, url:"/api/dashboard"} : row)};
-      const date=madridDailyWindow(now()).date;
-      const history=await indexedHistory(bucket,date,data,undefined,verifyTiming);
+      const checkedAt=now(),window=madridDailyWindow(checkedAt),date=window.date;
+      const history=await indexedHistory(bucket,date,data,undefined,verifyTiming,verifyTiming,checkedAt);
       applyHistory(projected,history,date);
       // A publication can survive a failed latest-state write. Reconcile only
       // the close metadata from the actual archive; never relabel the CVE snapshot.
-      if(history.today&&(!projected.nativeDaily?.coreComplete||
-        projected.nativeDaily.publicationId!==history.today.publicationId||
-        projected.nativeDaily.publishedAt!==history.today.publishedAt)) {
+      if(history.today&&(!projected.nativeDaily?.coreComplete||projected.nativeDaily.date!==date||
+        projected.nativeDaily.publicationId!==history.today.publicationId||projected.nativeDaily.publishedAt!==history.today.publishedAt||
+        projected.nativeDaily.scheduledFor!==history.today.scheduledFor||projected.nativeDaily.deadlineAt!==history.today.deadlineAt||
+        projected.nativeDaily.status!==history.today.status||projected.nativeDaily.policy!==history.today.policy||
+        projected.nativeDaily.recoverySeconds!==history.today.recoverySeconds)) {
         projected.nativeDaily=history.today;
+      } else if(!history.today){
+        discardUnverifiedClose(projected,date,window.due);
       }
       const comparison=includeComparison?await indexedSampleComparison(bucket,history):null;
       projected.nativeSampleComparison=comparison??undefined;

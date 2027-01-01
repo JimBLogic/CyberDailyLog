@@ -109,3 +109,23 @@ CDL_LOCAL_QA_MATRIX=score-contrast bash qa/mobile/run-local-locale-qa.sh
 Ocho recorridos adicionales con fixture nativo (320/1440, claro/oscuro, EN/ES) miden colores renderizados de etiqueta, valor, unidad, categoría y nota en el listado y los diálogos de detalle reales. Todo el texto de puntuación muestreado utiliza fondo opaco, con una relación conservadora **4,5:1 o superior** incluso para números grandes, sin redondear. La [explicación W3C de contraste WCAG 2.2](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html) establece el umbral de referencia. Se mide el primer plano computado y el fondo opaco más próximo; se rechazan capas transparentes/texturadas no identificadas o relaciones inferiores al umbral. Alcance limitado a texto de puntuación: no acredita conformidad WCAG AA de la página completa, contraste no textual, pantalla física ni todos los estados interactivos. Para una copia local separada del código/compilación de Sites preparada explícitamente, establece `CDL_QA_CHECKOUT=/ruta/absoluta/checkout-local` y usa el mismo control de red local.
 
 Con las dependencias fijadas del dashboard instaladas, `node --test qa/test_native_priority_reference.mjs` contrasta el cálculo puro de prioridad nativa del recolector con una tabla independiente en centésimas enteras: 324 combinaciones ficticias de puntuación, EPSS y banderas. Las combinaciones ransomware sin KEV cubren deliberadamente la aritmética aislada; siguen siendo inválidas como evidencia nativa aceptada por la puerta separada de muestra guardada. No se invoca la recopilación.
+
+## Integridad del cierre adversarial (aislada)
+
+Tras compilar el panel, compara el control válido con un plazo incorrecto,
+archivo ausente y recuentos imposibles. Dos perfiles Chromium móviles (320px
+claro y 390px oscuro) inspeccionan las vistas Simple/Avanzada en inglés y
+español y la ruta de salud local. Los escenarios negativos conservan la
+observación, pero no fabrican un archivo canónico ni un cierre puntual.
+El cotejo de bytes antes y después exige conservar los datos R2 de prueba
+sin cambios y cero intentos de consulta a proveedores externos. La matriz
+forma parte del CI de candidatas, sin consultar Sites publicado ni recopilar
+fuentes.
+
+```bash
+for scenario in valid wrong-deadline missing-archive invalid-counts; do
+  CDL_QA_CLOSE_FIXTURE="$scenario" CDL_LOCAL_QA_MATRIX=adversarial-close bash run-local-locale-qa.sh
+done
+```
+
+Consulta [el contrato de evidencia](../../dashboard/docs/CTI_RELEASE_INTEGRITY.es.md).

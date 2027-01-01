@@ -1,6 +1,6 @@
 # Panel de control full-stack
 
-[English](DASHBOARD.md)
+[English](DASHBOARD.md) · [Candidata de integridad de evidencia CTI](../dashboard/docs/CTI_RELEASE_INTEGRITY.es.md)
 
 **[Abrir el panel de CyberDailyLog en directo](https://cyberdailylog.jimblogic.chatgpt.site/)** · [Contrato operativo nativo](../dashboard/docs/SITES_NATIVE.md) · [Evidencia de publicación UX v72](sites-release-2026-12-30-v72.es.md) · [Verificación de la migración v65 (EN)](sites-release-2026-12-28-v65.md)
 
