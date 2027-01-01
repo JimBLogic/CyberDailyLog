@@ -2649,7 +2649,8 @@ function NativeFirstBrief({
     failed: "Update unconfirmed", unavailable: "No valid collection",
   };
   const comparison = data.nativeSampleComparison?.basis === "verified-daily-samples" ? data.nativeSampleComparison : undefined;
-  const late = closeConfirmed && !!data.nativeDaily?.publishedAt &&
+  const timed = closeConfirmed && data.nativeDaily?.policy === "sites-daily-v3";
+  const late = timed && !!data.nativeDaily?.publishedAt &&
     Date.parse(data.nativeDaily.publishedAt) > Date.parse(data.nativeDaily.deadlineAt);
   return (
     <section className="native-first-brief" aria-labelledby="daily-triage-title">
@@ -2668,9 +2669,9 @@ function NativeFirstBrief({
           <dt>{es ? "Recopilación" : "Collection"}</dt>
           <dd><strong>{labels[freshness]}</strong><small>{sitesCollectedAt(data.generatedAt, language)} (Madrid)</small></dd>
         </div>
-        <div data-brief-close={closeConfirmed ? "verified" : "unverified"} data-brief-timing={closeConfirmed ? (late ? "late" : "on-time") : "unknown"}>
+        <div data-brief-close={closeConfirmed ? "verified" : "unverified"} data-brief-timing={timed ? (late ? "late" : "on-time") : "unknown"}>
           <dt>{es ? "Cierre archivado" : "Archived close"}</dt>
-          <dd><strong>{closeConfirmed ? (late ? (es ? "Verificado · fuera de plazo de la edición" : "Verified · after edition deadline") : (es ? "Verificado · en plazo de la edición" : "Verified · within edition deadline")) : (es ? "Sin confirmar" : "Unconfirmed")}</strong>
+          <dd><strong>{closeConfirmed ? (!timed ? (es ? "Verificado · política histórica" : "Verified · historical policy") : late ? (es ? "Verificado · fuera de plazo de la edición" : "Verified · after edition deadline") : (es ? "Verificado · en plazo de la edición" : "Verified · within edition deadline")) : (es ? "Sin confirmar" : "Unconfirmed")}</strong>
             <small>{closeConfirmed && data.nativeDaily?.publishedAt
               ? sitesCollectedAt(data.nativeDaily.publishedAt, language) + " (Madrid)"
               : (es ? "La recopilación no acredita el cierre." : "Collection does not prove a close.")}</small>
@@ -3066,7 +3067,7 @@ export function Dashboard({ initialData, renderedAt, initialLanguage = "en" }: {
       {view === "overview" ? (
         <div className="overview-view">
           {native && freshness && <>
-            <NativeFirstBrief data={data} language={language} freshness={freshness} closeConfirmed={verifiedNativeClose(data)} health={nativeHealthLabel(data, language)} onReview={review} onView={followView} hrefForView={hrefForView} advancedOpen={advancedOpen} onAdvanced={() => {
+            <NativeFirstBrief data={data} language={language} freshness={freshness} closeConfirmed={verifiedNativeClose(data, clock ?? renderedAt)} health={nativeHealthLabel(data, language)} onReview={review} onView={followView} hrefForView={hrefForView} advancedOpen={advancedOpen} onAdvanced={() => {
               const panel = advancedRef.current;
               if (panel) {
                 panel.open = true;
@@ -3106,7 +3107,7 @@ export function Dashboard({ initialData, renderedAt, initialLanguage = "en" }: {
         <div className="dashboard-footer-metrics">
           {data.dataMode==="sites-native"?<>
             <span>{language==="es"?"Recopilación":"Collection"}: {sitesCollectedAt(data.generatedAt,language)} (Madrid)</span>
-            <span>{language==="es"?"Cierre archivado":"Archived close"}: {verifiedNativeClose(data)?sitesCollectedAt(data.nativeDaily!.publishedAt!,language):"—"} (Madrid)</span>
+            <span>{language==="es"?"Cierre archivado":"Archived close"}: {verifiedNativeClose(data, clock ?? renderedAt)?sitesCollectedAt(data.nativeDaily!.publishedAt!,language):"—"} (Madrid)</span>
           </>:<>
             <span>{t.published}: {formatDate(data.generatedAt, language)} UTC</span>
             <span>{t.fetched}: {formatDate(data.lastFetchAt, language)} UTC</span>
@@ -3166,7 +3167,7 @@ function SitesStatus({data, language, now, compact=false}: {data: DashboardData;
       <div><span>{es ? "Último intento" : "Last attempt"}</span><strong>{lastAttemptDisplayLabel(data.nativeRuntime?.lastAttemptOutcome, language)}</strong><small>{data.nativeRuntime?.lastAttemptAt ? sitesCollectedAt(data.nativeRuntime.lastAttemptAt, language) : "—"}</small></div>
     </div>
     <p>{es ? "Objetivo diario: 05:00 de Madrid, con comprobación y recuperación a las 06:00. La caché vence a las 05:00 aunque hubiera una consulta reciente. Solo un archivo guardado y leído de nuevo acredita el cierre; la ejecución automática se comprueba en el historial de la tarea." : "Daily target: 05:00 Madrid time, with verification and recovery at 06:00. The cache expires at 05:00 even after a recent request. Only a stored and read-back archive proves a close; unattended execution is verified in task history."}</p>
-    <NativeDailyPanel data={data} language={language} />
+    <NativeDailyPanel data={data} language={language} now={now} />
     {compact?<a className="button compact" href="#native-evidence">{es?"Ver fiabilidad y muestra":"View reliability and sample"}</a>:<NativeEvidencePanel data={data} language={language} now={now} />}
     {data.nativeRuntime?.historyReadComplete===false?<p role="status">{es ? "Comprobación del histórico incompleta: se muestran solo los cierres que se han podido verificar." : "History verification incomplete: showing only independently verified closes."}</p>:null}
     {data.nativeRuntime?.lastError ? <p>{es ? data.nativeRuntime.lastError : "Check the last attempt and source availability in the saved report."}</p> : null}
@@ -3188,13 +3189,14 @@ function SitesEngineering({data, language, now}: {data: DashboardData; language:
     <p>run_id: {data.nativeRuntime?.runId ?? "—"}</p><a href="/api/dashboard">JSON API</a></article></section>;
 }
 
-function NativeDailyPanel({data,language}:{data:DashboardData;language:Language}) {
+function NativeDailyPanel({data,language,now}:{data:DashboardData;language:Language;now?:number|null}) {
  const es=language==='es',daily=data.nativeDaily;
  if(!daily)return <p>{es?'Todavía no hay evidencia del nuevo contrato diario.':'No evidence of the new daily contract yet.'}</p>;
- const confirmed=verifiedNativeClose(data);
- const late=confirmed&&daily.publishedAt&&Date.parse(daily.publishedAt)>Date.parse(daily.deadlineAt);
+ const confirmed=verifiedNativeClose(data,now);
+ const timed=confirmed&&daily.policy==='sites-daily-v3';
+ const late=timed&&daily.publishedAt&&Date.parse(daily.publishedAt)>Date.parse(daily.deadlineAt);
  return <div className="reliability-panel"><h3>{es?'Cierre diario en Sites':'Sites daily close'}</h3>
- <p><strong>{confirmed?(es?'Archivo confirmado':'Archive confirmed'):(es?'Cierre pendiente':'Close pending')}</strong> · {daily.date} · {confirmed&&daily.publishedAt?sitesCollectedAt(daily.publishedAt,language):'—'} {confirmed?(late?(es?'· Fuera del plazo diario':'· After the daily deadline'):(es?'· Dentro del plazo diario':'· Within the daily deadline')):''}</p>
+ <p><strong>{confirmed?(es?'Archivo confirmado':'Archive confirmed'):(es?'Cierre pendiente':'Close pending')}</strong> · {daily.date} · {confirmed&&daily.publishedAt?sitesCollectedAt(daily.publishedAt,language):'—'} {confirmed?(!timed?(es?'· Política histórica':'· Historical policy'):late?(es?'· Fuera del plazo diario':'· After the daily deadline'):(es?'· Dentro del plazo diario':'· Within the daily deadline')):''}</p>
  <p>{es?'Objetivo de esta edición':'Edition target'}: {sitesCollectedAt(daily.scheduledFor,language)} · {es?'Límite':'Deadline'}: {sitesCollectedAt(daily.deadlineAt,language)} ({es?'hora de Madrid':'Madrid time'})</p>
  <p>{es?'Para confirmar el cierre se requieren CISA y NVD completos y un archivo verificado.':'A close requires complete CISA and NVD results and a verified archive.'}</p>
  {confirmed&&Date.parse(data.generatedAt)<Date.parse(daily.scheduledFor)?<p>{es?"El archivo de ese día está confirmado, pero la muestra visible conserva una recopilación anterior.":"That day’s archive is confirmed, but the visible sample retains an earlier collection."}</p>:null}

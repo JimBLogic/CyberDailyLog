@@ -96,7 +96,7 @@ function deepFreeze(value) {
 function props(data, language, callbacks = {}) {
   return {
     data: deepFreeze(data), language, freshness: freshness.sitesFreshness(data, now),
-    closeConfirmed: freshness.verifiedNativeClose(data), health: nativeHealthLabel(data, language),
+    closeConfirmed: freshness.verifiedNativeClose(data, now), health: nativeHealthLabel(data, language),
     onReview: callbacks.onReview ?? (() => {}), onView: callbacks.onView ?? (() => {}),
     hrefForView: view => `/?lang=${language}#${view}`,
     advancedOpen: callbacks.advancedOpen ?? false,
@@ -296,7 +296,7 @@ test("dashboard wires the brief to existing evidence helpers and keeps advanced 
   assert.equal(brief.length, 1);
   const expression = (node, name) => getAttr(node, name)?.initializer?.getText(ast).replace(/\s+/g, "");
   assert.equal(expression(brief[0], "freshness"), "{freshness}");
-  assert.equal(expression(brief[0], "closeConfirmed"), "{verifiedNativeClose(data)}");
+  assert.equal(expression(brief[0], "closeConfirmed"), "{verifiedNativeClose(data,clock??renderedAt)}");
   assert.equal(expression(brief[0], "health"), "{nativeHealthLabel(data,language)}");
   assert.equal(expression(brief[0], "onReview"), "{review}");
   assert.equal(expression(brief[0], "onView"), "{followView}");
@@ -441,5 +441,18 @@ for(const language of ["en","es"])test(`retained healthy observations never impl
   const result=nativeHealthLabel(data,language);
   assert.doesNotMatch(result,/Operational · native scope|Operativo · alcance nativo/);
   assert.equal(freshness.verifiedNativeClose(data),freshness.verifiedNativeClose(base));
+ }
+});
+test("simple EN/ES cannot claim punctuality from forged v3 timing or a legacy v2 close",()=>{
+ for(const lang of ["en","es"]){
+  const bad=fixture();bad.nativeDaily.deadlineAt="2026-03-29T20:00:00.000Z";
+  bad.history[0].closure={...bad.history[0].closure,deadlineAt:bad.nativeDaily.deadlineAt};
+  assert.match(render(bad,lang),/data-brief-close="unverified" data-brief-timing="unknown"/);
+  const old=fixture();old.nativeDaily.policy="sites-daily-v2";
+  old.history[0].closure={...old.history[0].closure,policy:"sites-daily-v2"};
+  const html=render(old,lang);
+  assert.match(html,/data-brief-close="verified" data-brief-timing="unknown"/);
+  assert.match(html,lang==="en"?/Verified · historical policy/:/Verificado · política histórica/);
+  assert.doesNotMatch(html,/Verified · within edition deadline|Verificado · en plazo/);
  }
 });

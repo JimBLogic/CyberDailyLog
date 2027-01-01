@@ -15,6 +15,18 @@ export function madridDailyWindow(now=Date.now()) {
  const target=targetWall-offset;
  return {date,scheduledFor:new Date(target).toISOString(),deadlineAt:new Date(target+3600000).toISOString(),due:now>=target};
 }
+/** V3 has a fixed Madrid civil-day target and deadline. A late same-day
+ * publication is valid evidence, but an archive cannot claim another day. */
+export function validV3CloseTiming(date:string, scheduledFor:string, deadlineAt:string, publishedAt:string) {
+ if(typeof date!=='string'||!validArchiveDate(date)||
+    [scheduledFor,deadlineAt,publishedAt].some(value=>typeof value!=='string'))return false;
+ const times=[scheduledFor,deadlineAt,publishedAt].map(value=>Date.parse(value));
+ if(!times.every(Number.isFinite))return false;
+ const [scheduled,deadline,published]=times;
+ const window=madridDailyWindow(Date.parse(date+'T12:00:00Z'));
+ return scheduled===Date.parse(window.scheduledFor)&&deadline===Date.parse(window.deadlineAt)&&
+   published>=scheduled&&madridDailyWindow(published).date===date;
+}
 export function expiresAtDailyBoundary(now:number,ttl:number) {
  const window=madridDailyWindow(now);
  return !window.due ? Math.min(now+ttl,Date.parse(window.scheduledFor)) : now+ttl;

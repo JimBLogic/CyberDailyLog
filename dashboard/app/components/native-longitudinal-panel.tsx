@@ -8,6 +8,12 @@ type Report={
  changes:number;sampleExits:number;sampleReturns:number;legacyCount:number;invalidSidecars:number;missingInReplay:number;
  // Optional only for a v75 server during rolling client compatibility.
  missingExpectedSidecars?:number;continuityGaps?:number;pendingCloses?:number;reconciliationRequired?:boolean;
+ // Older servers omit checkpoint receipts. Continuity and byte integrity are distinct.
+ checkpointIntegrity?:"verified-receipts"|"legacy-uncommitted"|"unavailable"|"not-applicable";
+ checkpointIntegrityCheckedAt?:string|null;
+ checkpointIntegrityScope?:"metadata"|"digest-readback"|"legacy-presence"|null;
+ checkpointIntegrityBasis?:"bounded-replay"|"legacy-derived"|null;
+ checkpointDetailDigestVerified?:boolean;
  id:string|null;historical:{date:string;basis:string}|null;entry:Entry|null;
 };
 const labels:Record<EventKind,[string,string]>={
@@ -24,6 +30,45 @@ const labels:Record<EventKind,[string,string]>={
  "withdrawal-changed":["Cambio de estado explícito NVD","Explicit NVD status change"],
  "nvd-modified":["Fecha de modificación NVD revisada","NVD modification date updated"],
 };
+function validCheckpointReceipt(r:Report,id:string|null) {
+ const fields=[r.checkpointIntegrity,r.checkpointIntegrityCheckedAt,r.checkpointIntegrityScope,r.checkpointIntegrityBasis,r.checkpointDetailDigestVerified];
+ if(fields.every(v=>v===undefined))return true; // pre-receipt server
+ const state=r.checkpointIntegrity,scope=r.checkpointIntegrityScope,basis=r.checkpointIntegrityBasis,at=r.checkpointIntegrityCheckedAt,detail=r.checkpointDetailDigestVerified;
+ const observed=typeof at==="string"&&Number.isFinite(Date.parse(at));
+ if(typeof detail!=="boolean")return false;
+ if(state==="verified-receipts")return r.source==="checkpoint"&&observed&&(scope==="metadata"||scope==="digest-readback")&&
+   (basis==="bounded-replay"||basis==="legacy-derived")&&detail===(id!==null);
+ if(state==="legacy-uncommitted")return r.source==="checkpoint"&&observed&&scope==="legacy-presence"&&basis===null&&!detail;
+ return (state==="unavailable"||state==="not-applicable")&&r.source==="archive-replay"&&at===null&&scope===null&&basis===null&&!detail&&
+  (state!=="unavailable"||!r.complete);
+}
+function observedDate(value:unknown):value is string {
+ if(typeof value!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(value))return false;
+ const t=Date.parse(value+"T12:00:00Z");
+ return Number.isFinite(t)&&new Date(t).toISOString().slice(0,10)===value;
+}
+function finiteScore(value:unknown,max:number):value is number {
+ return typeof value==="number"&&Number.isFinite(value)&&value>=0&&value<=max;
+}
+/** Old retained client/server pairings can lack generation receipts. Never
+ * render an impossible scalar from their uncommitted entry as a known score. */
+function displayableEntry(entry:Entry|null) {
+ if(entry===null)return true;
+ if(!entry||!observedDate(entry.first)||!observedDate(entry.last)||entry.first>entry.last||
+   !Number.isSafeInteger(entry.observations)||entry.observations<1||!Number.isSafeInteger(entry.changes)||entry.changes<0||
+   !Array.isArray(entry.events)||entry.events.length>8||entry.events.length>entry.changes)return false;
+ if(entry.cvss!==undefined&&(!entry.cvss||!entry.cvss.value||!finiteScore(entry.cvss.value.score,10)||
+   !observedDate(entry.cvss.date)||entry.cvss.date<entry.first||entry.cvss.date>entry.last))return false;
+ for(const event of entry.events){
+  if(!event||!observedDate(event.date)||event.date<entry.first||!Object.hasOwn(labels,event.kind))return false;
+  const fields=[event.before,event.after];
+  if(event.kind==="epss-changed"&&!fields.every(value=>finiteScore(value,1)))return false;
+  if(event.kind==="cvss-changed"&&!fields.every(value=>finiteScore(value,10)))return false;
+  if(fields.some(value=>value!==undefined&&typeof value!=="string"&&typeof value!=="boolean"&&
+      (typeof value!=="number"||!Number.isFinite(value))))return false;
+ }
+ return true;
+}
 export function validLongitudinalReport(value:unknown,id:string|null):value is Report{
  if(!value||typeof value!=="object")return false;
  const r=value as Report;
@@ -32,7 +77,7 @@ export function validLongitudinalReport(value:unknown,id:string|null):value is R
   r.receivedCloses<=r.sampleCloses&&
   [r.missingExpectedSidecars,r.continuityGaps,r.pendingCloses].every(n=>n===undefined||Number.isSafeInteger(n)&&n>=0)&&
   (r.reconciliationRequired===undefined||typeof r.reconciliationRequired==="boolean")&&
-  (r.entry===null||!!r.entry&&Array.isArray(r.entry.events));
+  displayableEntry(r.entry)&&validCheckpointReceipt(r,id);
 }
 export function NativeLongitudinalPanel({language,id=null}:{language:"es"|"en";id?:string|null}){
  const es=language==="es";
@@ -76,7 +121,18 @@ export function NativeLongitudinalEvidence({language,report,id}:{language:"es"|"
   return typeof v==="boolean"?(v?(es?"sí":"yes"):"no"):typeof v==="number"?new Intl.NumberFormat(es?"es-ES":"en").format(v):v;
  }
  return <>
-   <p>{report.firstDate??"—"} → {report.lastDate??"—"} · {report.source==="checkpoint"?(es?"Punto de control verificado":"Verified checkpoint"):(es?"Reconstrucción de archivos recientes":"Recent archive replay")}</p>
+   <p>{report.firstDate??"—"} → {report.lastDate??"—"} · {report.source==="checkpoint"?(es?"Punto de control conservado":"Retained checkpoint"):(es?"Reconstrucción de archivos recientes":"Recent archive replay")}</p>
+   {report.source==="checkpoint"&&<div data-checkpoint-integrity={report.checkpointIntegrity??"unknown"}>
+    {report.checkpointIntegrity==="verified-receipts"?<>
+     <p>{es?"Integridad de la generación:":"Generation integrity:"} {report.checkpointIntegrityScope==="metadata"?
+       (es?"metadatos de los 16 fragmentos comprobados; no se han vuelto a calcular todos los hashes.":"metadata for all 16 shards checked; not all hashes were recomputed."):
+       (es?"lectura y SHA-256 de los 16 fragmentos comprobados.":"readback and SHA-256 of all 16 shards checked.")} {report.checkpointIntegrityCheckedAt} (UTC)</p>
+     {report.checkpointDetailDigestVerified&&<p>{es?"SHA-256 del fragmento de este CVE comprobado.":"SHA-256 of this CVE’s shard checked."}</p>}
+     {report.checkpointIntegrityBasis==="legacy-derived"&&<p>{es?"Derivado de un punto de control anterior sin compromiso de hash: no acredita retroactivamente esos datos.":"Derived from an earlier checkpoint without a hash commitment: this does not retroactively verify those data."}</p>}
+     <p>{es?"La integridad de bytes no acredita la autenticidad de las fuentes ni la continuidad de todos los archivos.":"Byte integrity does not establish source authenticity or continuity of all archives."}</p>
+    </>:<p>{es?"No hay compromiso de hash verificado para este punto de control conservado.":"No verified hash commitment for this retained checkpoint."}</p>}
+   </div>}
+   {report.checkpointIntegrity==="unavailable"&&<p role="status">{es?"No se pudo verificar el punto de control; se muestran solo los resultados de la reconstrucción disponible.":"The checkpoint could not be verified; showing only the available replay results."}</p>}
    <p>{es?"Cierres observados":"Observed closes"}: {report.sampleCloses} · {es?"Con registros recibidos completos":"With full received records"}: {report.receivedCloses} · {es?"Solo muestra":"Sample only"}: {report.sampleCloses-report.receivedCloses}</p>
    <p>{es?"Días sin archivo verificado durante la reconstrucción":"Days without a verified archive during replay"}: {report.missingInReplay}</p>
    {hasContinuity&&<p>{es?"Huecos dentro del historial observado":"Gaps within the observed history"}: {report.continuityGaps} · {es?"Cierres verificados pendientes de incorporar":"Verified closes awaiting incorporation"}: {report.pendingCloses}</p>}

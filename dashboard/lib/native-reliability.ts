@@ -1,5 +1,5 @@
 import type { DashboardData, HistoryPoint } from "./types";
-import { madridDailyWindow, validArchiveDate } from "./sites-daily";
+import { madridDailyWindow, validArchiveDate, validV3CloseTiming } from "./sites-daily";
 
 export const RELIABILITY_TARGET=28;
 const dayMs=86_400_000;
@@ -9,10 +9,8 @@ type Day={date:string;status:DayStatus};
 function timing(point:HistoryPoint):DayStatus {
  const c=point.closure;
  if(!c||!c.publicationId||c.policy!=="sites-daily-v3")return "untimed";
- const window=madridDailyWindow(Date.parse(point.date+"T12:00:00Z"));
- const scheduled=Date.parse(c.scheduledFor),deadline=Date.parse(c.deadlineAt),published=Date.parse(c.publishedAt);
- if(scheduled!==Date.parse(window.scheduledFor)||deadline!==Date.parse(window.deadlineAt)||
-    !Number.isFinite(published)||published<scheduled)return "untimed";
+ if(!validV3CloseTiming(point.date,c.scheduledFor,c.deadlineAt,c.publishedAt))return "untimed";
+ const deadline=Date.parse(c.deadlineAt),published=Date.parse(c.publishedAt);
  return published<=deadline?"on-time":"late";
 }
 

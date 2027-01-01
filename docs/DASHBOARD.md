@@ -1,6 +1,6 @@
 # Full-stack dashboard
 
-[Español](DASHBOARD.es.md)
+[Español](DASHBOARD.es.md) · [CTI evidence integrity candidate](../dashboard/docs/CTI_RELEASE_INTEGRITY.md)
 
 **[Open the live CyberDailyLog dashboard](https://cyberdailylog.jimblogic.chatgpt.site/)** · [Native operating contract](../dashboard/docs/SITES_NATIVE.md) · [v72 UX release evidence](sites-release-2026-12-30-v72.md) · [v65 migration verification](sites-release-2026-12-28-v65.md)
 

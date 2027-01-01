@@ -16,10 +16,17 @@ export function validEpssBatch(value:unknown,ids:string[]) {
  const seen=new Set<string>();
  return payload.data.every(raw=>{
    if(!raw||typeof raw!=='object')return false;
-   const row=raw as Record<string,unknown>,id=String(row.cve).toUpperCase();
+   const row=raw as Record<string,unknown>;
+   if(typeof row.cve!=='string')return false;
+   const id=row.cve.toUpperCase();
    if(!ids.includes(id)||seen.has(id))return false;seen.add(id);
    return ['epss','percentile'].every(key=>{
-    const value=row[key];return (typeof value==='string'&&value.trim()!==''||typeof value==='number')&&Number.isFinite(Number(value))&&Number(value)>=0&&Number(value)<=1;
+    const value=row[key];
+    // FIRST documents decimal probabilities. Validate the string before
+    // coercion so alternate radices, precision overflow and underflow
+    // cannot manufacture a valid probability (especially a false zero).
+    if(typeof value==='number')return Number.isFinite(value)&&value>=0&&value<=1;
+    return typeof value==='string'&&value.length<=128&&value.trim()===value&&/^(?:0(?:\.[0-9]+)?|1(?:\.0+)?)$/.test(value);
    });
  });
 }

@@ -25,7 +25,7 @@ const healthy = {
   pipelineStatus: "degraded", coverageState: "limited",
   sourceHealth: ["official_cisa_backup", "official_nvd_backup"].map(source => ({ source, status: "healthy" })),
   nativeRuntime: { storage: "persistent", lastAttemptOutcome: "collected", lastError: null },
-  nativeDaily: { date: "2026-11-20", policy: "sites-daily-v3", scheduledFor: "2026-11-20T04:00:00Z", deadlineAt: "2026-11-20T05:00:00Z", coreComplete: true, publicationId: "pub-1", publishedAt: "2026-11-20T04:01:00Z" },
+  nativeDaily: { date: "2026-11-20", policy: "sites-daily-v3", scheduledFor: "2026-11-20T04:00:00Z", deadlineAt: "2026-11-20T05:00:00Z", status: "complete", coreComplete: true, publicationId: "pub-1", publishedAt: "2026-11-20T04:01:00Z" },
   history: [{date:"2026-11-20",closure:{policy:"sites-daily-v3",scheduledFor:"2026-11-20T04:00:00Z",deadlineAt:"2026-11-20T05:00:00Z",publicationId:"pub-1",publishedAt:"2026-11-20T04:01:00Z"}}],
 };
 const broken = { ...healthy, nativeRuntime: { ...healthy.nativeRuntime, lastAttemptOutcome: "failed" } };

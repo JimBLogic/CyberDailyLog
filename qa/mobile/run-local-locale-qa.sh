@@ -36,6 +36,7 @@ printf '\n'
 browser_status=0
 case "${CDL_LOCAL_QA_MATRIX:-locale-navigation}" in
   locale-navigation) matrix_config=playwright.locale-navigation.config.mjs ;;
+  adversarial-close) matrix_config=playwright.adversarial-close.config.mjs ;;
   module-recovery) matrix_config=playwright.module-recovery.config.mjs ;;
   score-evidence) matrix_config=playwright.score-evidence.config.mjs ;;
   saved-snapshot) matrix_config=playwright.saved-snapshot.config.mjs ;;

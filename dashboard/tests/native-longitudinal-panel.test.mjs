@@ -76,3 +76,39 @@ test("same-tick repeated activation cannot start a second request; unmount abort
  resolveFetch({ok:true,json:async()=>base()});await first;
  assert.equal(count,1);
 });
+test("generation receipt metadata never implies all digests or legacy truth in either language",()=>{
+ const r={...base(),checkpointIntegrity:"verified-receipts",checkpointIntegrityScope:"metadata",checkpointIntegrityCheckedAt:"2027-01-01T04:05:00.000Z",
+  checkpointIntegrityBasis:"legacy-derived",checkpointDetailDigestVerified:false};
+ assert.equal(validLongitudinalReport(r,null),true);
+ for(const language of ["en","es"]){
+  const html=render(r,language);
+  assert.match(html,/data-checkpoint-integrity="verified-receipts"/);
+  assert.match(html,language==="en"?/not all hashes were recomputed/:/no se han vuelto a calcular todos los hashes/);
+  assert.match(html,language==="en"?/does not retroactively verify/:/no acredita retroactivamente/);
+  assert.doesNotMatch(html,/Verified checkpoint|Punto de control verificado/);
+ }
+ for(const patch of [{checkpointIntegrityScope:"bad"},{checkpointIntegrityCheckedAt:"bad"},{checkpointIntegrityBasis:null},
+  {checkpointDetailDigestVerified:true},{source:"archive-replay"},{checkpointIntegrity:"legacy-uncommitted"}]){
+  assert.equal(validLongitudinalReport({...r,...patch},null),false);
+ }
+ const old=base();assert.equal(validLongitudinalReport(old,null),true);
+ assert.match(render(old),/No verified hash commitment/);
+});
+test("unavailable checkpoint must be incomplete and fall back to replay",()=>{
+ const r={...base(),source:"archive-replay",complete:false,checkpointIntegrity:"unavailable",checkpointIntegrityScope:null,
+  checkpointIntegrityBasis:null,checkpointIntegrityCheckedAt:null,checkpointDetailDigestVerified:false};
+ assert.equal(validLongitudinalReport(r,null),true);
+ assert.equal(validLongitudinalReport({...r,complete:true},null),false);
+ assert.equal(validLongitudinalReport({...r,source:"checkpoint"},null),false);
+ assert.match(render(r),/checkpoint could not be verified/);
+ assert.match(render(r,"es"),/No se pudo verificar el punto de control/);
+});
+test("an older server cannot render impossible values from a retained uncommitted entry",()=>{
+ const r={...base(),id,entry:{first:"2026-12-30",last:"2026-12-31",inSample:true,observations:2,changes:1,
+  cvss:{date:"2026-12-31",value:{version:"3.1",score:0}},events:[{date:"2026-12-31",kind:"epss-changed",before:.1,after:0}]}};
+ assert.equal(validLongitudinalReport(r,id),true);
+ for(const patch of [{cvss:{date:"2026-12-31",value:{version:"3.1",score:999}}},{cvss:{date:"2026-12-32",value:{score:1}}},
+  {events:[{date:"2026-12-31",kind:"epss-changed",before:.1,after:999}]},{events:[null]},{observations:-1}]){
+  assert.equal(validLongitudinalReport({...r,entry:{...r.entry,...patch}},id),false);
+ }
+});

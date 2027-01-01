@@ -101,3 +101,22 @@ CDL_LOCAL_QA_MATRIX=score-contrast bash qa/mobile/run-local-locale-qa.sh
 Eight additional native-fixture journeys (320/1440, light/dark, EN/ES) measure rendered label, value, unit, category and note colours in the list and actual detail dialogs. All sampled score text uses an opaque backing, with a conservative **4.5:1 or greater** ratio even for large numbers, without rounding. The [W3C WCAG 2.2 contrast explanation](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html) establishes the reference threshold. The test samples the declared computed foreground/nearest opaque background and fails unidentified transparent/textured layers or ratios below the threshold. This is scoped to score text; it does not establish full-page WCAG AA conformance, non-text contrast, physical display behaviour or all interactive states. For an explicitly prepared separate local Site source/build checkout, set `CDL_QA_CHECKOUT=/absolute/local/checkout` to use that candidate with the same loopback guard.
 
 With the locked dashboard dependencies installed, `node --test qa/test_native_priority_reference.mjs` independently compares the collector's pure native priority calculation against an integer-hundredth boundary table: 324 synthetic score/EPSS/flag combinations. Ransomware-without-KEV combinations deliberately cover the isolated arithmetic; they remain invalid as accepted native source evidence under the separate saved-sample gate. No collector is invoked.
+
+## Adversarial close integrity (isolated)
+
+After building the dashboard, compare a valid receipt with wrong deadline,
+missing archive and impossible counts. Two Chromium mobile profiles (320px
+light, 390px dark) each inspect English and Spanish Simple/Advanced views and
+the local health route. The retained observation is still present in negative
+fixtures; neither the canonical archive nor an on-time close is fabricated.
+Before/after byte checks require unchanged local R2 fixtures and zero outbound
+provider attempts. This matrix is part of candidate CI; it never hits the
+published Site or triggers collection.
+
+```bash
+for scenario in valid wrong-deadline missing-archive invalid-counts; do
+  CDL_QA_CLOSE_FIXTURE="$scenario" CDL_LOCAL_QA_MATRIX=adversarial-close bash run-local-locale-qa.sh
+done
+```
+
+See [the evidence contract](../../dashboard/docs/CTI_RELEASE_INTEGRITY.md).
